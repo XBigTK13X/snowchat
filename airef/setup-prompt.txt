@@ -1,0 +1,67 @@
+Do not implement any code yet. Plan the job below into a structured round directory inside this repository so each task can be executed one at a time by a fresh coding agent.
+
+First, inspect the codebase to understand its architecture, conventions, and how tests/checks are run. Then determine the next available round directory under `airef/` (e.g. `airef/round-1`, or `airef/round-2` if `round-1` already exists) and create:
+
+1. `airef/round-X/task/NN-<slug>.md` (numbered `01-...`, `02-...`, etc.):
+   - Break the job into ordered, self-contained tasks sized for a single agent run each.
+   - Use standard markdown checkboxes (`- [ ]`) for every implementation and verification step.
+   - Include enough context in each file (goal, relevant files, constraints, edge cases, exact test/build commands, and acceptance criteria) that a fresh agent can complete and verify the task without extra background.
+   - Every task file must include explicit test/verification checkboxes that confirm the work before it is considered done.
+
+2. `airef/round-X/prompt/NN-<slug>.md` (one per task file, matching numbers and slugs):
+   - Write a direct, self-contained execution prompt instructing an agent to read `airef/round-X/task/NN-<slug>.md`, complete every unchecked item, run all listed tests and verification steps, fix any failures, and check off completed items (`- [x]`) in the task file before finishing.
+
+3. `airef/round-X/prompt.txt`:
+   - One single-line prompt per task in execution order, referencing its corresponding `airef/round-X/prompt/NN-<slug>.md` file.
+   - End each line with a short parenthetical summary of what that task does in a few words, such as `(read the config)` or `(validate config)`.
+   - Prefix the first line only with `-> ` to mark it as the starting line (for example: `-> Read and execute airef/round-X/prompt/01-setup.md (read the config)`).
+
+When finished, summarize the tasks created and print the paths to `airef/round-X/prompt.txt` and `airef/round-X/task`.
+
+Make sure that each line in prompt.txt includes (brief description) of that task in parens and [level of complexity] in brackets. Complexity should either be High or Low, to help agents pick between models.
+
+Job:
+I want another snowsuite app that implements a voice and video chat system on my LAN, as well as a persistant chat messaging platform.
+Take a look at the apps/libs in airef/snow to get an idea in general of how the snowsuite apps are structured
+They also use flurry for deployment, which is also located under airef/snow to give you an idea of what sort of config will be needed for release
+
+Here are some thoughts compiled from an earlier chat with suggestions on how to get started.
+# Project Brief: LAN Family Voice, Video, and Text Chat App
+
+## Objective
+Rough out the architecture for a new self-hosted, LAN-first voice, video, and text chat app for household use (including remote access over VPN, such as when someone is out for a walk). Follow the existing project structure, conventions, and patterns used in `snowgroove` and `snowstream`, built on the `snowui` Expo framework.
+
+## Core Decisions & Constraints
+- **Client Stack:** Expo (dev build) using the `snowui` skeleton rather than Godot, to leverage native keyboard/chat UX, OS audio routing, camera access, and `react-native-webrtc`.
+- **No Cloud Dependencies:** No third-party chat services, no STUN/TURN servers, and no APNs/FCM integration in the app itself.
+- **No Background App Persistence:** The app stays asleep until opened. Incoming call alerts are offloaded to an existing Home Assistant instance.
+- **Lightweight Backend:** No heavy database and no media server (SFU/MCU). Keep the server minimal (target ~150 to 200 lines of code).
+
+## Architecture Overview
+
+### 1. Mobile / Client App (`snowui` + Expo)
+- **Media & Calling:** Use `react-native-webrtc` with a peer-to-peer mesh topology (sufficient for 4 to 6 concurrent family participants on LAN/VPN).
+- **Resilience on VPN:** Listen for WebRTC `disconnected` and `failed` ICE states and automatically trigger an ICE restart to recover from cellular handoffs or brief dead zones during walks.
+- **Deep Linking:** Register a custom URL scheme (e.g., `<app-scheme>://join/<room-id>`) so tapping a call notification launches the app directly into the active call room and initiates the WebRTC handshake.
+- **Group Chat:** Load recent message history on connect (last 50 to 100 messages) and send/receive live messages over WebSocket.
+
+### 2. Backend Server (Single LAN Service)
+- **WebSocket Signaling:** Track active call rooms and participants, relaying JSON WebRTC handshake messages (SDP offers, answers, and ICE candidates) between peers. The server never touches or relays audio/video streams.
+- **Persisted Family Chat:** Append incoming text messages as lines to a flat `.jsonl` file on disk and broadcast them to all connected clients. Provide an HTTP endpoint or WebSocket message to fetch the tail of the file on startup.
+- **Networking:** Rely on direct host ICE candidates over the LAN and bidirectional VPN routing (no STUN/TURN configuration).
+- **Call Trigger Webhook:** When a caller starts/enters a call room, the server sends an HTTP POST (webhook or REST API call) to Home Assistant to alert target family members.
+
+### 3. Incoming Call Alerts (Home Assistant)
+- Home Assistant receives the server webhook and sends a notification to the target device via the Companion App.
+- Notification payload requirements:
+  - `ttl: 0` and `priority: high` to wake Android devices immediately out of Doze mode.
+  - Dedicated notification `channel` (for custom ringtone/vibration) or `alarm_stream` to bypass silent mode.
+  - `clickAction` (Android) and `url` (iOS) set to `deep-link://<app-scheme>://join/<room-id>`.
+
+## Next Steps
+Using `snowgroove` and `snowstream` as reference implementations, outline:
+1. Repository and directory layout (client + server).
+2. Required Expo native config/plugins (`react-native-webrtc`, deep linking, audio/camera permissions).
+3. WebSocket message protocol (chat history, chat send/broadcast, room join/leave, SDP/ICE signaling).
+4. `.jsonl` message schema and server API structure.
+5. Home Assistant webhook payload and companion notification automation template.
