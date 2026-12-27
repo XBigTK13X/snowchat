@@ -1,72 +1,100 @@
 import asyncio
 import json
 import logging
-from dataclasses import dataclass, field
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from time import monotonic
 from uuid import uuid4
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+import httpx
+from anyio import CancelScope
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 from bin.chat_store import ChatStore
+from bin.rooms import ROOM_TYPES, ConnectionHub, Peer
 from settings import config
 
 
 log = logging.getLogger(__name__)
 
 
-@dataclass
-class Peer:
-    peer_id: str
-    display_name: str
-    websocket: WebSocket
-    send_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
-
-    async def send(self, payload):
-        async with self.send_lock:
-            await self.websocket.send_json(payload)
+def utc_timestamp():
+    return datetime.now(UTC).isoformat().replace('+00:00', 'Z')
 
 
-class ConnectionHub:
+async def post_call_notification(url, token, payload):
+    headers = {'Authorization': f'Bearer {token}'} if token else {}
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            response = await client.post(url, json=payload, headers=headers)
+            response.raise_for_status()
+    except httpx.HTTPStatusError as error:
+        log.warning('Home Assistant call webhook returned HTTP %s', error.response.status_code)
+    except (httpx.RequestError, httpx.InvalidURL, ValueError) as error:
+        log.warning('Home Assistant call webhook failed (%s)', type(error).__name__)
+
+
+class CallNotifier:
     def __init__(self):
-        self.peers: dict[str, Peer] = {}
-        self.rooms: dict[str, dict] = {}
+        self.last_notification: dict[str, float] = {}
+        self.tasks: set[asyncio.Task] = set()
 
-    def room_summaries(self):
-        return [
-            {'room_id': room_id, 'participant_count': len(members)}
-            for room_id, members in self.rooms.items()
-            if members
-        ]
+    def schedule(self, room_id, peer):
+        url = config.ha_webhook_url
+        if not url:
+            return
+        now = monotonic()
+        cutoff = now - config.call_notify_cooldown_seconds
+        self.last_notification = {
+            notified_room: last_time
+            for notified_room, last_time in self.last_notification.items()
+            if last_time > cutoff
+        }
+        if room_id in self.last_notification:
+            return
+        self.last_notification[room_id] = now
+        deep_link = f'{config.app_scheme}://join/{room_id}'
+        payload = {
+            'event': 'call_started',
+            'room_id': room_id,
+            'caller_id': peer.peer_id,
+            'caller_name': peer.display_name,
+            'media': peer.media,
+            'deep_link': deep_link,
+            'android_click_action': f'deep-link://{deep_link}',
+            'ios_url': f'deep-link://{deep_link}',
+            'timestamp': utc_timestamp(),
+        }
+        task = asyncio.create_task(post_call_notification(url, config.ha_auth_token, payload))
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
 
-    def remove(self, peer):
-        if peer is not None and self.peers.get(peer.peer_id) is peer:
-            del self.peers[peer.peer_id]
 
-    async def broadcast(self, payload):
-        async def send(peer):
-            try:
-                await peer.send(payload)
-            except (WebSocketDisconnect, OSError, RuntimeError):
-                self.remove(peer)
-
-        await asyncio.gather(*(send(peer) for peer in self.peers.values()))
+@asynccontextmanager
+async def lifespan(app):
+    notifier = CallNotifier()
+    app.state.hub = ConnectionHub(notifier.schedule)
+    try:
+        yield
+    finally:
+        await asyncio.gather(*notifier.tasks)
 
 
-app = FastAPI()
+app = FastAPI(lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware, allow_origins=['*'], allow_methods=['*'], allow_headers=['*']
 )
 store = ChatStore(config)
-hub = ConnectionHub()
 
 
 @app.get('/api/health')
-async def health():
+async def health(request: Request):
+    hub = request.app.state.hub
     return {
         'status': 'ok',
         'version': config.server_version,
-        'room_count': len(hub.room_summaries()),
+        'room_count': len(hub.rooms),
         'participant_count': len(hub.peers),
     }
 
@@ -77,8 +105,8 @@ async def chat_history(limit: int | None = None):
 
 
 @app.get('/api/rooms')
-async def rooms():
-    return {'rooms': hub.room_summaries()}
+async def rooms(request: Request):
+    return {'rooms': request.app.state.hub.room_summaries()}
 
 
 def required_text(event, key):
@@ -113,6 +141,7 @@ async def receive_event(websocket):
 @app.websocket('/ws')
 async def chat_socket(websocket: WebSocket):
     await websocket.accept()
+    hub = websocket.app.state.hub
     peer = None
     try:
         while True:
@@ -146,7 +175,7 @@ async def chat_socket(websocket: WebSocket):
                         'sender_id': peer.peer_id,
                         'sender_name': peer.display_name,
                         'text': text,
-                        'timestamp': datetime.now(UTC).isoformat().replace('+00:00', 'Z'),
+                        'timestamp': utc_timestamp(),
                     }
                     try:
                         await store.append(record)
@@ -164,6 +193,8 @@ async def chat_socket(websocket: WebSocket):
                     if type(limit) is not int:
                         raise ValueError('limit must be an integer')
                     await peer.send({'type': 'chat_history', 'messages': store.history(limit)})
+                elif event_type in ROOM_TYPES:
+                    await hub.handle_room_event(peer, event)
                 elif event_type == 'ping':
                     await peer.send({'type': 'pong'})
                 else:
@@ -177,4 +208,6 @@ async def chat_socket(websocket: WebSocket):
     except (WebSocketDisconnect, OSError):
         pass
     finally:
-        hub.remove(peer)
+        if peer is not None:
+            with CancelScope(shield=True):
+                await hub.disconnect(peer)

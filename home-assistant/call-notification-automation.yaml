@@ -1,0 +1,38 @@
+alias: Snowchat call notification
+description: Notify household devices when someone starts a Snowchat call.
+mode: queued
+triggers:
+  - trigger: webhook
+    webhook_id: replace_with_a_random_webhook_id
+    allowed_methods: [POST]
+    local_only: true
+conditions:
+  - condition: template
+    value_template: "{{ trigger.json.event | default('') == 'call_started' }}"
+actions:
+  - if:
+      - condition: template
+        value_template: "{{ trigger.json.caller_name != 'Alex' }}"
+    then:
+      - action: notify.mobile_app_alex_android
+        data:
+          title: Snowchat call
+          message: "{{ trigger.json.caller_name }} started a call in {{ trigger.json.room_id }}."
+          data:
+            ttl: 0
+            priority: high
+            channel: snowchat_calls
+            importance: max
+            clickAction: "{{ trigger.json.android_click_action }}"
+  - if:
+      - condition: template
+        value_template: "{{ trigger.json.caller_name != 'Sam' }}"
+    then:
+      - action: notify.mobile_app_sam_iphone
+        data:
+          title: Snowchat call
+          message: "{{ trigger.json.caller_name }} started a call in {{ trigger.json.room_id }}."
+          data:
+            push:
+              interruption-level: time-sensitive
+            url: "{{ trigger.json.ios_url }}"

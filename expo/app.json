@@ -1,0 +1,90 @@
+{
+  "expo": {
+    "name": "snowchat",
+    "slug": "snowchat",
+    "version": "0.1.0",
+    "scheme": "snowchat",
+    "orientation": "default",
+    "newArchEnabled": true,
+    "icon": "./assets/icon/appicon.png",
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon/splash.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#000000"
+        }
+      ],
+      [
+        "@react-native-tvos/config-tv",
+        {
+          "androidTVBanner": "./assets/icon/android/tvbanner.png"
+        }
+      ],
+      "expo-secure-store",
+      "expo-navigation-bar",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true,
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36,
+            "minSdkVersion": 26,
+            "buildToolsVersion": "36.1.0",
+            "ndkVersion": "29.0.14206865"
+          }
+        }
+      ],
+      "@config-plugins/react-native-webrtc"
+    ],
+    "android": {
+      "package": "com.simplepathstudios.snowchat",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon/appicon.png",
+        "backgroundColor": "#000000"
+      },
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS",
+        "ACCESS_NETWORK_STATE",
+        "INTERNET",
+        "BLUETOOTH",
+        "BLUETOOTH_CONNECT",
+        "WAKE_LOCK",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_MICROPHONE",
+        "FOREGROUND_SERVICE_CAMERA"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": [
+            "DEFAULT",
+            "BROWSABLE"
+          ],
+          "data": [
+            {
+              "scheme": "snowchat",
+              "host": "join"
+            }
+          ]
+        }
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.simplepathstudios.snowchat",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Allow snowchat to use your camera for video calls.",
+        "NSMicrophoneUsageDescription": "Allow snowchat to use your microphone for calls.",
+        "NSLocalNetworkUsageDescription": "Allow snowchat to connect to your server and call participants on your local network."
+      }
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}
