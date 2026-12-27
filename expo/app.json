@@ -3,7 +3,10 @@
     "name": "snowchat",
     "slug": "snowchat",
     "version": "0.1.0",
-    "scheme": "snowchat",
+    "scheme": [
+      "com.simplepathstudios.snowchat",
+      "snowchat"
+    ],
     "orientation": "default",
     "newArchEnabled": true,
     "icon": "./assets/icon/appicon.png",
@@ -58,25 +61,6 @@
         "FOREGROUND_SERVICE",
         "FOREGROUND_SERVICE_MICROPHONE",
         "FOREGROUND_SERVICE_CAMERA"
-      ],
-      "intentFilters": [
-        {
-          "action": "VIEW",
-          "category": [
-            "DEFAULT",
-            "BROWSABLE"
-          ],
-          "data": [
-            {
-              "scheme": "snowchat",
-              "host": "join"
-            },
-            {
-              "scheme": "com.simplepathstudios.snowchat",
-              "host": "join"
-            }
-          ]
-        }
       ]
     },
     "ios": {
