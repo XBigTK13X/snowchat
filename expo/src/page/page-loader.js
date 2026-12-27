@@ -1,7 +1,9 @@
 import React from 'react'
 import Snow from '@snowsuite/expo-snowui'
 import pkg from '../../package.json'
-import { config } from 'snowchat'
+import { config } from '../settings'
+import { AppContextProvider, useAppContext } from '../app-context'
+import { ChatContextProvider } from '../chat-context'
 import { routes } from '../routes'
 import { pages } from '../pages'
 import AuthPageLoader from './auth/auth-page-loader'
@@ -22,7 +24,26 @@ const SnowApp = Snow.createSnowApp({
 })
 
 function PageWrapper() {
-    const { CurrentPage, currentRoute } = Snow.useSnowContext()
+    const { CurrentPage, currentRoute, navPush } = Snow.useSnowContext()
+    const { webApiUrl, displayName, clientOptions, pendingDeepLink, setPendingDeepLink } = useAppContext()
+
+    React.useEffect(() => {
+        if (!currentRoute.routePath || !webApiUrl || !displayName || !pendingDeepLink) return
+
+        navPush({
+            path: routes.call,
+            params: {
+                roomId: pendingDeepLink.roomId,
+                autoJoin: true,
+                initialVideo: pendingDeepLink.initialVideo ?? clientOptions.defaultVideo,
+                initialAudio: pendingDeepLink.initialAudio ?? clientOptions.defaultAudio
+            },
+            func: false
+        })
+        setPendingDeepLink(current => current === pendingDeepLink ? null : current)
+    }, [currentRoute.routePath, webApiUrl, displayName, pendingDeepLink, clientOptions, navPush, setPendingDeepLink])
+
+    if (!CurrentPage) return null
     if (currentRoute.routePath === routes.signIn || currentRoute.routePath === '/') {
         return <CurrentPage />
     }
@@ -32,7 +53,11 @@ function PageWrapper() {
 export default function PageLoader() {
     return (
         <SnowApp DEBUG_SNOW={config.debugSnowui} snowStyle={appStyle} routePaths={routes} routePages={pages} initialRoutePath={routes.signIn} fullscreen={false}>
-            <PageWrapper />
+            <AppContextProvider>
+                <ChatContextProvider>
+                    <PageWrapper />
+                </ChatContextProvider>
+            </AppContextProvider>
         </SnowApp>
     )
 }

@@ -45,19 +45,19 @@ Implement the Expo client's networking and state management layer: a reconnectin
   - If the user is not configured yet (on sign-in screen), store `pendingDeepLink` in `AppContext` and navigate automatically once `completeSignIn` succeeds, then clear `pendingDeepLink`.
 
 ## Implementation Steps
-- [ ] Create `expo/src/deep-link.js` exporting `parseDeepLink(rawUrl)`.
-- [ ] Create `expo/src/ws-client.js` exporting `SnowChatWsClient` with `connect()`, `disconnect()`, `send(payload)`, `subscribe(handler)`, `getStatus()`, automatic `hello`, `ping` heartbeat, and exponential backoff reconnect.
-- [ ] Create `expo/src/chat-context.js` exporting pure helpers (`mergeChatHistory`, `appendChatMessage`), `ChatContextProvider`, and `useChatContext`.
-- [ ] Create `expo/src/app-context.js` exporting `AppContextProvider` and `useAppContext`, persisting `webApiUrl`, `displayName`, `deviceId`, and `clientOptions` (`defaultVideo`, `defaultAudio`) via `Snow.saveData`/`Snow.loadData`, creating/managing the `SnowChatWsClient` instance, and managing `pendingDeepLink` + `Linking` listeners.
-- [ ] Update `expo/src/index.js` and `expo/src/page/page-loader.js` to export and wrap `AppContextProvider` and `ChatContextProvider`.
-- [ ] Create unit tests using `node:test` and `node:assert/strict`:
+- [x] Create `expo/src/deep-link.js` exporting `parseDeepLink(rawUrl)`.
+- [x] Create `expo/src/ws-client.js` exporting `SnowChatWsClient` with `connect()`, `disconnect()`, `send(payload)`, `subscribe(handler)`, `getStatus()`, automatic `hello`, `ping` heartbeat, and exponential backoff reconnect.
+- [x] Create `expo/src/chat-context.js` exporting pure helpers (`mergeChatHistory`, `appendChatMessage`), `ChatContextProvider`, and `useChatContext`.
+- [x] Create `expo/src/app-context.js` exporting `AppContextProvider` and `useAppContext`, persisting `webApiUrl`, `displayName`, `deviceId`, and `clientOptions` (`defaultVideo`, `defaultAudio`) via `Snow.saveData`/`Snow.loadData`, creating/managing the `SnowChatWsClient` instance, and managing `pendingDeepLink` + `Linking` listeners.
+- [x] Update `expo/src/index.js` and `expo/src/page/page-loader.js` to export and wrap `AppContextProvider` and `ChatContextProvider`.
+- [x] Create unit tests using `node:test` and `node:assert/strict`:
   - `expo/src/__tests__/deep-link.test.mjs`: tests all valid scheme variants, query flags, room ID sanitization, and invalid URLs.
   - `expo/src/__tests__/ws-client.test.mjs`: uses a mock WebSocket class to test connect + auto `hello`, message dispatch, `send` buffering/rejection when closed, exponential reconnect on unexpected close, and no reconnect after explicit `disconnect()`.
   - `expo/src/__tests__/chat-state.test.mjs`: tests history merge, message append, duplicate `id` suppression, and max list trimming.
 
 ## Verification Steps
-- [ ] Run all Expo unit tests: `cd expo && npm test` and verify every test in `util.test.mjs`, `deep-link.test.mjs`, `ws-client.test.mjs`, and `chat-state.test.mjs` passes.
-- [ ] Verify syntax of all modified/created JS files with Node/Babel check (`node --check` on pure ESM/CJS non-JSX files) and confirm zero `StyleSheet` references, zero ending semicolons, zero comments, and zero single-character variable names.
+- [x] Run all Expo unit tests: `cd expo && npm test` and verify every test in `util.test.mjs`, `deep-link.test.mjs`, `ws-client.test.mjs`, and `chat-state.test.mjs` passes.
+- [x] Verify syntax of all modified/created JS files with Node/Babel check (`node --check` on pure ESM/CJS non-JSX files) and confirm zero `StyleSheet` references, zero ending semicolons, zero comments, and zero single-character variable names.
 
 ## Acceptance Criteria
 - `ws-client.js`, `deep-link.js`, `app-context.js`, and `chat-context.js` cleanly manage WebSocket lifecycle, reconnects, chat history/live updates, room presence, and cold/warm deep links into call rooms, with all unit tests passing.

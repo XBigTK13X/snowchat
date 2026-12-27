@@ -70,6 +70,10 @@
             {
               "scheme": "snowchat",
               "host": "join"
+            },
+            {
+              "scheme": "com.simplepathstudios.snowchat",
+              "host": "join"
             }
           ]
         }
