@@ -33,7 +33,7 @@ function createHarness(mock) {
     }
 
     const client = new SnowChatWsClient({
-        url: 'ws://localhost:11063/ws',
+        url: 'ws://localhost:13063/ws',
         peerId: 'device-id',
         displayName: 'Alex',
         WebSocketImpl: MockWebSocket,
@@ -53,7 +53,7 @@ test('connects once, sends hello first, and rejects sends while closed', ({ mock
     client.connect()
     assert.equal(client.getStatus(), 'connecting')
     assert.equal(sockets.length, 1)
-    assert.equal(sockets[0].url, 'ws://localhost:11063/ws')
+    assert.equal(sockets[0].url, 'ws://localhost:13063/ws')
     assert.equal(client.send(message), false)
 
     const unsubscribe = client.subscribeStatus(status => {

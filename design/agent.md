@@ -14,9 +14,9 @@ Snowchat is a self-hosted LAN-first family voice, video, and persistent text cha
 
 ## Runtime topology
 
-- `11063`: FastAPI HTTP and WebSocket backend.
-- `11064`: nginx frontend, reverse proxying `/api` and `/ws` to the backend.
-- `11065`: supervisord HTTP interface.
+- `13063`: FastAPI HTTP and WebSocket backend.
+- `13064`: nginx frontend, reverse proxying `/api` and `/ws` to the backend.
+- `13065`: supervisord HTTP interface.
 
 A container runs nginx and the backend under supervisord, serves the Expo export from `/app/prod-frontend`, and persists `/app/.snowchat` as a volume. Mobile and web clients connect to the API and exchange media directly. No external database, third-party chat service, or app-level APNs/FCM integration is required. The FastAPI entry point is `web-server/bin/server.py`, with room state in `web-server/bin/rooms.py` and persistence in `web-server/bin/chat_store.py`. The app slug and URL scheme are `snowchat`. The Android package and iOS bundle ID are `com.simplepathstudios.snowchat`.
 

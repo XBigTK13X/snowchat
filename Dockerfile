@@ -14,5 +14,5 @@ COPY ./expo/dist /app/prod-frontend
 RUN mkdir -p /app/logs /app/.snowchat
 
 VOLUME ["/app/.snowchat"]
-EXPOSE 11063 11064 11065
+EXPOSE 13063 13064 13065
 CMD ["/usr/bin/supervisord", "-c", "/app/docker/supervisord-full.conf"]

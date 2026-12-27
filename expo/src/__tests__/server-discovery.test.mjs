@@ -48,14 +48,14 @@ test('orders localhost and client same IP ahead of LAN and external servers', ()
             hostname: '192.168.101.50',
             origin: 'http://192.168.101.50:8081'
         },
-        configuredUrls: ['http://beast.9914.us:11063', 'http://192.168.101.10:11063'],
-        savedUrl: 'http://beast.9914.us:11063'
+        configuredUrls: ['http://beast.9914.us:13063', 'http://192.168.101.10:13063'],
+        savedUrl: 'http://beast.9914.us:13063'
     })
 
-    const localhostIndex = candidates.indexOf('http://localhost:11063')
-    const sameIpIndex = candidates.indexOf('http://192.168.101.50:11063')
-    const lanIndex = candidates.indexOf('http://192.168.101.10:11063')
-    const externalIndex = candidates.indexOf('http://beast.9914.us:11063')
+    const localhostIndex = candidates.indexOf('http://localhost:13063')
+    const sameIpIndex = candidates.indexOf('http://192.168.101.50:13063')
+    const lanIndex = candidates.indexOf('http://192.168.101.10:13063')
+    const externalIndex = candidates.indexOf('http://beast.9914.us:13063')
 
     assert.ok(localhostIndex >= 0)
     assert.ok(sameIpIndex > localhostIndex)
@@ -65,75 +65,75 @@ test('orders localhost and client same IP ahead of LAN and external servers', ()
 
 test('prefers localhost over an external server even when external responds faster', async () => {
     const fetchImpl = mockFetchFor({
-        'http://localhost:11063': async () => {
+        'http://localhost:13063': async () => {
             await new Promise(resolve => setTimeout(resolve, 25))
             return okHealthResponse()
         },
-        'http://beast.9914.us:11063': async () => okHealthResponse()
+        'http://beast.9914.us:13063': async () => okHealthResponse()
     })
 
     const found = await discoverServer({
         location: {
             protocol: 'http:',
             hostname: 'beast.9914.us',
-            origin: 'http://beast.9914.us:11064'
+            origin: 'http://beast.9914.us:13064'
         },
-        configuredUrls: ['http://192.168.101.10:11063', 'http://beast.9914.us:11063'],
+        configuredUrls: ['http://192.168.101.10:13063', 'http://beast.9914.us:13063'],
         fetchImpl,
         timeoutMs: 200,
         enableSubnetScan: false
     })
 
-    assert.equal(found, 'http://localhost:11063')
+    assert.equal(found, 'http://localhost:13063')
 })
 
 test('prefers client same IP over external server when localhost is unavailable', async () => {
     const fetchImpl = mockFetchFor({
-        'http://192.168.101.55:11063': async () => okHealthResponse(),
-        'http://beast.9914.us:11063': async () => okHealthResponse()
+        'http://192.168.101.55:13063': async () => okHealthResponse(),
+        'http://beast.9914.us:13063': async () => okHealthResponse()
     })
 
     const found = await discoverServer({
         hostUri: '192.168.101.55:8081',
-        configuredUrls: ['http://beast.9914.us:11063'],
+        configuredUrls: ['http://beast.9914.us:13063'],
         fetchImpl,
         timeoutMs: 200,
         enableSubnetScan: false
     })
 
-    assert.equal(found, 'http://192.168.101.55:11063')
+    assert.equal(found, 'http://192.168.101.55:13063')
 })
 
 test('falls back to LAN server and ignores non-snowchat HTTP servers', async () => {
     const fetchImpl = mockFetchFor({
-        'http://localhost:11063': async () => ({
+        'http://localhost:13063': async () => ({
             ok: true,
             async json() {
                 return { status: 'ok', unrelated: true }
             }
         }),
-        'http://192.168.101.10:11063': async () => okHealthResponse()
+        'http://192.168.101.10:13063': async () => okHealthResponse()
     })
 
     const found = await discoverServer({
-        configuredUrls: ['http://192.168.101.10:11063', 'http://beast.9914.us:11063'],
+        configuredUrls: ['http://192.168.101.10:13063', 'http://beast.9914.us:13063'],
         fetchImpl,
         timeoutMs: 200,
         enableSubnetScan: false
     })
 
-    assert.equal(found, 'http://192.168.101.10:11063')
+    assert.equal(found, 'http://192.168.101.10:13063')
 })
 
 test('discovers an unknown server via subnet scan fallback', async () => {
-    assert.equal(getSubnetPrefix({ configuredUrls: ['http://192.168.101.10:11063'] }), '192.168.101')
+    assert.equal(getSubnetPrefix({ configuredUrls: ['http://192.168.101.10:13063'] }), '192.168.101')
 
     const fetchImpl = mockFetchFor({
-        'http://192.168.101.42:11063': async () => okHealthResponse()
+        'http://192.168.101.42:13063': async () => okHealthResponse()
     })
 
     const found = await discoverServer({
-        configuredUrls: ['http://192.168.101.10:11063'],
+        configuredUrls: ['http://192.168.101.10:13063'],
         fetchImpl,
         timeoutMs: 50,
         scanTimeoutMs: 50,
@@ -141,14 +141,14 @@ test('discovers an unknown server via subnet scan fallback', async () => {
         enableSubnetScan: true
     })
 
-    assert.equal(found, 'http://192.168.101.42:11063')
+    assert.equal(found, 'http://192.168.101.42:13063')
 })
 
 test('aborts remaining lower-priority probes once winner is selected', async () => {
     let abortedLower = false
     const fetchImpl = mockFetchFor({
-        'http://localhost:11063': async () => okHealthResponse(),
-        'http://192.168.101.10:11063': ({ signal }) => new Promise((resolve, reject) => {
+        'http://localhost:13063': async () => okHealthResponse(),
+        'http://192.168.101.10:13063': ({ signal }) => new Promise((resolve, reject) => {
             signal.addEventListener('abort', () => {
                 abortedLower = true
                 reject(new Error('aborted'))
@@ -157,9 +157,9 @@ test('aborts remaining lower-priority probes once winner is selected', async () 
     })
 
     const winner = await probeOrderedCandidates(
-        ['http://localhost:11063', 'http://192.168.101.10:11063'],
+        ['http://localhost:13063', 'http://192.168.101.10:13063'],
         { fetchImpl, timeoutMs: 500 }
     )
-    assert.equal(winner, 'http://localhost:11063')
+    assert.equal(winner, 'http://localhost:13063')
     assert.equal(abortedLower, true)
 })

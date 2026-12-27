@@ -1,4 +1,4 @@
-const defaultPorts = [11063, 11064]
+const defaultPorts = [13063, 13064]
 const defaultProbeTimeoutMs = 1200
 const defaultScanTimeoutMs = 600
 const defaultScanBatchSize = 24
@@ -92,7 +92,7 @@ export function buildCandidateServers({
 } = {}) {
     const candidates = []
     const seen = new Set()
-    const primaryPort = ports[0] ?? 11063
+    const primaryPort = ports[0] ?? 13063
     const secondaryPorts = ports.slice(1)
 
     addHostPorts(candidates, seen, 'localhost', [primaryPort])
