@@ -47,15 +47,15 @@ Create the lean production container, reverse proxy, supervisor config, and loca
 - `script/dev-first-setup.sh` runs `uv sync` in `web-server/` and `npx yarn install` in `expo/`.
 
 ## Implementation Steps
-- [ ] Create `docker/debian.sources`, `docker/uvicorn-log.yaml`, `docker/nginx.conf`, `docker/nginx.sh`, `docker/snowchat-server.sh`, and `docker/supervisord-full.conf`.
-- [ ] Create `Dockerfile` matching snowsuite release layout (lean Python 3.12 + `uv` + `nginx` + `supervisor`, serving `web-server` on `10073`, `nginx` on `10074`, `supervisord` on `10075`, mounting persistent `.snowchat` volume at `/app/.snowchat`).
-- [ ] Create `script/dev-first-setup.sh` and `script/dev-run-server.sh` and mark all `.sh` files under `docker/` and `script/` executable (`chmod +x`).
+- [x] Create `docker/debian.sources`, `docker/uvicorn-log.yaml`, `docker/nginx.conf`, `docker/nginx.sh`, `docker/snowchat-server.sh`, and `docker/supervisord-full.conf`.
+- [x] Create `Dockerfile` matching snowsuite release layout (lean Python 3.12 + `uv` + `nginx` + `supervisor`, serving `web-server` on `10073`, `nginx` on `10074`, `supervisord` on `10075`, mounting persistent `.snowchat` volume at `/app/.snowchat`).
+- [x] Create `script/dev-first-setup.sh` and `script/dev-run-server.sh` and mark all `.sh` files under `docker/` and `script/` executable (`chmod +x`).
 
 ## Verification Steps
-- [ ] Validate shell script syntax for all scripts: `bash -n docker/nginx.sh docker/snowchat-server.sh script/dev-first-setup.sh script/dev-run-server.sh`.
-- [ ] Verify no bash parameter default expansion (`:-`, `:=`) exists in any `.sh` script: `grep -rn '\${[^}]*[-:=]' docker/ script/ && exit 1 || echo "Bash conventions OK"`.
-- [ ] Validate `docker/uvicorn-log.yaml` and `docker/supervisord-full.conf` structure via Python (`configparser` for `supervisord-full.conf`, structural check for `nginx.conf` WebSocket upgrade directives and port `10074` / `10073` / `10075` consistency).
-- [ ] Run a live local smoke test of `web-server` startup (launching uvicorn on an ephemeral local port or `10073`, curling `/api/health`, and cleanly terminating the process) to confirm the server entrypoint boots cleanly with `--log-config ../docker/uvicorn-log.yaml`.
+- [x] Validate shell script syntax for all scripts: `bash -n docker/nginx.sh docker/snowchat-server.sh script/dev-first-setup.sh script/dev-run-server.sh`.
+- [x] Verify no bash parameter default expansion (`:-`, `:=`) exists in any `.sh` script: `grep -rn '\${[^}]*[-:=]' docker/ script/ && exit 1 || echo "Bash conventions OK"`.
+- [x] Validate `docker/uvicorn-log.yaml` and `docker/supervisord-full.conf` structure via Python (`configparser` for `supervisord-full.conf`, structural check for `nginx.conf` WebSocket upgrade directives and port `10074` / `10073` / `10075` consistency).
+- [x] Run a live local smoke test of `web-server` startup (launching uvicorn on an ephemeral local port or `10073`, curling `/api/health`, and cleanly terminating the process) to confirm the server entrypoint boots cleanly with `--log-config ../docker/uvicorn-log.yaml`.
 
 ## Acceptance Criteria
 - Lean Docker image definition, nginx WebSocket-capable reverse proxy, supervisord config, and local dev scripts are complete, executable, syntax-checked, and consistent with `snowchat` port assignments (`10073`/`10074`/`10075`).
