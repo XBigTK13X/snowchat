@@ -45,6 +45,13 @@ export class SnowChatWsClient {
         return this.#status === 'connected' && this.#write(payload)
     }
 
+    setDisplayName(displayName) {
+        const trimmed = typeof displayName === 'string' ? displayName.trim() : ''
+        if (!trimmed) return false
+        this.displayName = trimmed
+        return this.send({ type: 'set_display_name', display_name: trimmed })
+    }
+
     subscribe(type, handler) {
         if (typeof type === 'function') {
             handler = type

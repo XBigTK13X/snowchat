@@ -28,7 +28,7 @@ def hello(socket, peer_id, display_name):
     welcome = socket.receive_json()
     assert welcome['type'] == 'welcome'
     assert welcome['peer_id'] == peer_id
-    assert welcome['rooms'] == []
+    assert welcome['room'] == {'participant_count': 0, 'participant_names': []}
     return welcome['history']
 
 
@@ -59,10 +59,10 @@ def test_health_and_empty_history(client, chat_log_path):
     assert response.status_code == 200
     assert response.headers['access-control-allow-origin'] == '*'
     assert response.json() == {
-        'status': 'ok', 'version': config.server_version, 'room_count': 0,
-        'participant_count': 0,
+        'status': 'ok', 'version': config.server_version,
+        'participant_count': 0, 'call_participant_count': 0,
     }
-    assert client.get('/api/rooms').json() == {'rooms': []}
+    assert client.get('/api/room').json() == {'room': {'participant_count': 0, 'participant_names': []}}
     assert client.get('/api/chat/history').json() == {'messages': []}
     assert not os.path.exists(chat_log_path)
 
@@ -97,6 +97,23 @@ def test_broadcast_and_persistence(client, chat_log_path, monkeypatch):
     assert client.get('/api/chat/history').json() == {'messages': [record]}
     with client.websocket_connect('/ws') as newcomer:
         assert hello(newcomer, 'sam-device', 'Sam') == [record]
+
+
+def test_display_name_update_applies_to_subsequent_messages(client):
+    with client.websocket_connect('/ws') as sender, client.websocket_connect('/ws') as receiver:
+        hello(sender, 'alex-device', 'Guest-1234')
+        hello(receiver, 'sam-device', 'Sam')
+
+        sender.send_json({'type': 'set_display_name', 'display_name': '  '})
+        assert_error(sender)
+
+        sender.send_json({'type': 'set_display_name', 'display_name': '  Alex  '})
+        assert sender.receive_json() == {'type': 'display_name_updated', 'display_name': 'Alex'}
+
+        sender.send_json({'type': 'chat_send', 'text': 'Renamed!'})
+        event = sender.receive_json()
+        assert receiver.receive_json() == event
+        assert event['message']['sender_name'] == 'Alex'
 
 
 def test_history_limits(client, chat_log_path, monkeypatch):

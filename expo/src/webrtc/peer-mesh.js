@@ -8,11 +8,11 @@ export class PeerMeshManager {
     #destroyed = false
 
     constructor({
-        localPeerId, roomId, localStream, webrtcRuntime, sendSignal,
+        localPeerId, localStream, webrtcRuntime, sendSignal,
         onPeersChanged, onError, timers = globalThis, disconnectGraceMs = 2500, restartDelayMs = 2500
     }) {
         Object.assign(this, {
-            localPeerId, roomId, localStream, webrtcRuntime, sendSignal,
+            localPeerId, localStream, webrtcRuntime, sendSignal,
             onPeersChanged, onError, timers, disconnectGraceMs, restartDelayMs
         })
     }
@@ -95,9 +95,16 @@ export class PeerMeshManager {
         this.#publishPeers()
     }
 
+    updatePeerName(peerId, displayName) {
+        const peer = this.#peers.get(peerId)
+        if (!peer || typeof displayName !== 'string' || !displayName.trim()) return
+        peer.info.displayName = displayName.trim()
+        this.#publishPeers()
+    }
+
     handleSignal(message) {
         const peer = this.#peers.get(message.from_peer_id)
-        if (!peer || message.room_id !== this.roomId) return
+        if (!peer) return
 
         return this.#enqueue(peer, async () => {
             const { connection } = peer
@@ -238,7 +245,7 @@ export class PeerMeshManager {
     }
 
     #send(peer, payload) {
-        this.sendSignal({ ...payload, room_id: this.roomId, target_peer_id: peer.info.peerId })
+        this.sendSignal({ ...payload, target_peer_id: peer.info.peerId })
     }
 
     #bufferLocalCandidates(peer) {

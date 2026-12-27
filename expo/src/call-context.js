@@ -1,13 +1,21 @@
 import React from 'react'
 import { useAppContext } from './app-context.js'
-import { sanitizeRoomId } from './util.js'
-import { acquireLocalStream, getWebRtcRuntime, stopLocalStream, switchLocalCamera } from './webrtc/media-adapter'
+import {
+    acquireLocalStream,
+    getWebRtcRuntime,
+    listVideoInputs,
+    selectLocalCamera,
+    stopLocalStream,
+    subscribeDeviceChanges
+} from './webrtc/media-adapter'
 import { PeerMeshManager } from './webrtc/peer-mesh.js'
 
 const CallContext = React.createContext(null)
 const idleCall = {
-    activeRoomId: null,
+    inCall: false,
     localStream: null,
+    localVideoTrackId: null,
+    activeCameraId: null,
     remotePeers: [],
     audioEnabled: false,
     videoEnabled: false,
@@ -15,8 +23,8 @@ const idleCall = {
 }
 const signalTypes = new Set(['signal_offer', 'signal_answer', 'signal_ice'])
 
-function sendRoomEvent(session, type, fields) {
-    return session.client.send({ type, room_id: session.roomId, ...fields })
+function sendRoomEvent(session, type, fields = {}) {
+    return session.client.send({ type, ...fields })
 }
 
 function sendJoin(session) {
@@ -39,6 +47,23 @@ function trackOfKind(stream, kind) {
     return stream?.getTracks().find(track => track.kind === kind && track.readyState !== 'ended')
 }
 
+async function acquireBestEffortStream({ audio, video }) {
+    if (!audio && !video) return { stream: null, notice: null }
+    try {
+        return { stream: await acquireLocalStream({ audio, video }), notice: null }
+    } catch (primaryError) {
+        if (audio && video) {
+            try {
+                const audioOnly = await acquireLocalStream({ audio: true, video: false })
+                return { stream: audioOnly, notice: 'Camera unavailable. Joined with audio only.' }
+            } catch {
+                return { stream: null, notice: `${primaryError.message}. Joined listen-only.` }
+            }
+        }
+        return { stream: null, notice: `${primaryError.message}. Joined listen-only.` }
+    }
+}
+
 export function useCallContext() {
     const value = React.useContext(CallContext)
     if (!value) throw new Error('useCallContext must be used within CallContextProvider')
@@ -46,10 +71,27 @@ export function useCallContext() {
 }
 
 export function CallContextProvider({ children }) {
-    const { wsClient, clientOptions } = useAppContext()
+    const { wsClient } = useAppContext()
     const currentSession = React.useRef(null)
     const [call, setCall] = React.useState(idleCall)
     const [callError, setCallError] = React.useState(null)
+    const [hasLeftCall, setHasLeftCall] = React.useState(false)
+    const [localMirrored, setLocalMirrored] = React.useState(true)
+    const [cameras, setCameras] = React.useState([])
+
+    const refreshCameras = React.useCallback(async () => {
+        try {
+            const found = await listVideoInputs()
+            setCameras(found)
+        } catch {
+            setCameras([])
+        }
+    }, [])
+
+    React.useEffect(() => {
+        refreshCameras()
+        return subscribeDeviceChanges(refreshCameras)
+    }, [refreshCameras])
 
     const publish = React.useCallback(session => {
         if (currentSession.current !== session) return
@@ -59,9 +101,16 @@ export function CallContextProvider({ children }) {
         if (session.joined) callStatus = recovering ? 'reconnecting' : 'in_call'
         else if (session.recovering) callStatus = 'reconnecting'
 
+        const localVideoTrack = trackOfKind(session.localStream, 'video')
+        const activeCameraId = localVideoTrack?.getSettings?.().deviceId
+            ?? session.selectedCameraId
+            ?? null
+
         setCall({
-            activeRoomId: session.roomId,
+            inCall: true,
             localStream: session.localStream,
+            localVideoTrackId: localVideoTrack?.id ?? null,
+            activeCameraId,
             remotePeers: session.remotePeers,
             audioEnabled: session.media.audio,
             videoEnabled: session.media.video,
@@ -69,13 +118,18 @@ export function CallContextProvider({ children }) {
         })
     }, [])
 
-    const leaveRoom = React.useCallback(() => {
+    const resetSession = React.useCallback(() => {
         const session = currentSession.current
         currentSession.current = null
         if (session) disposeSession(session)
         setCall(idleCall)
         setCallError(null)
     }, [])
+
+    const leaveRoom = React.useCallback(() => {
+        setHasLeftCall(true)
+        resetSession()
+    }, [resetSession])
 
     React.useEffect(() => {
         if (!wsClient) return
@@ -87,12 +141,10 @@ export function CallContextProvider({ children }) {
                 sendJoin(session)
                 return
             }
-            if (message.room_id !== session.roomId) return
 
             if (message.type === 'room_joined' && session.joinSent && !session.joined) {
                 const mesh = new PeerMeshManager({
                     localPeerId: wsClient.peerId,
-                    roomId: session.roomId,
                     localStream: session.localStream,
                     webrtcRuntime: session.webrtcRuntime,
                     sendSignal: payload => wsClient.send(payload),
@@ -117,6 +169,7 @@ export function CallContextProvider({ children }) {
             if (!mesh) return
             if (message.type === 'peer_joined') mesh.addPeer(message.peer)
             else if (message.type === 'peer_left') mesh.removePeer(message.peer_id)
+            else if (message.type === 'peer_updated') mesh.updatePeerName(message.peer?.peer_id, message.peer?.display_name)
             else if (message.type === 'peer_media_state') mesh.updatePeerMedia(message.peer_id, message.media)
             else if (signalTypes.has(message.type)) mesh.handleSignal(message)
         })
@@ -136,24 +189,24 @@ export function CallContextProvider({ children }) {
         return () => {
             unsubscribe()
             unsubscribeStatus()
-            if (currentSession.current?.client === wsClient) leaveRoom()
+            if (currentSession.current?.client === wsClient) resetSession()
         }
-    }, [wsClient, leaveRoom, publish])
+    }, [wsClient, resetSession, publish])
 
-    const joinRoom = async (roomId, options = {}) => {
-        const validRoomId = sanitizeRoomId(roomId)
-        if (!validRoomId || !wsClient) {
-            setCallError(!validRoomId ? 'Invalid room ID' : 'Sign in before joining a call')
+    const joinRoom = React.useCallback(async (options = {}) => {
+        if (!wsClient) {
+            setCallError('Connecting to server...')
             return false
         }
-        if (currentSession.current?.roomId === validRoomId && currentSession.current.client === wsClient) return true
+        if (currentSession.current?.client === wsClient) return true
 
-        leaveRoom()
+        setHasLeftCall(false)
+        resetSession()
         const session = {
             client: wsClient,
-            roomId: validRoomId,
             notify: options.notify ?? true,
             localStream: null,
+            selectedCameraId: null,
             remotePeers: [],
             media: { audio: false, video: false },
             mediaPending: new Set()
@@ -163,28 +216,31 @@ export function CallContextProvider({ children }) {
 
         try {
             session.webrtcRuntime = getWebRtcRuntime()
-            const audio = options.initialAudio ?? options.audio ?? clientOptions.defaultAudio
-            const video = options.initialVideo ?? options.video ?? clientOptions.defaultVideo
-            const stream = audio || video ? await acquireLocalStream({ audio, video }) : null
+            const audio = options.initialAudio ?? options.audio ?? true
+            const video = options.initialVideo ?? options.video ?? true
+            const { stream, notice } = await acquireBestEffortStream({ audio, video })
             if (currentSession.current !== session) {
                 stopLocalStream(stream)
                 return false
             }
 
             session.localStream = stream
+            session.selectedCameraId = trackOfKind(stream, 'video')?.getSettings?.().deviceId ?? null
             session.media = { audio: Boolean(trackOfKind(stream, 'audio')), video: Boolean(trackOfKind(stream, 'video')) }
             session.ready = true
+            if (notice) setCallError(notice)
             sendJoin(session)
             publish(session)
+            refreshCameras()
             return true
         } catch (error) {
             if (currentSession.current === session) {
-                leaveRoom()
-                setCallError(error.message)
+                resetSession()
+                setCallError(error?.message || error?.name || 'Unable to join call')
             }
             return false
         }
-    }
+    }, [wsClient, resetSession, publish, refreshCameras])
 
     const toggleTrack = async kind => {
         const session = currentSession.current
@@ -213,6 +269,10 @@ export function CallContextProvider({ children }) {
                 } else {
                     session.localStream = capture
                 }
+                if (kind === 'video') {
+                    session.selectedCameraId = capturedTrack.getSettings?.().deviceId ?? session.selectedCameraId
+                    refreshCameras()
+                }
                 session.mesh?.addLocalTrack(capturedTrack, session.localStream)
             }
 
@@ -221,44 +281,73 @@ export function CallContextProvider({ children }) {
             publish(session)
             return true
         } catch (error) {
-            if (currentSession.current === session) setCallError(error.message)
+            if (currentSession.current === session) {
+                setCallError(error?.message || error?.name || `Unable to toggle ${kind}`)
+            }
             return false
         } finally {
             session.mediaPending.delete(kind)
         }
     }
 
-    const switchCamera = async () => {
+    const flipCamera = React.useCallback(() => {
+        setLocalMirrored(mirrored => !mirrored)
+    }, [])
+
+    const selectCamera = async deviceId => {
         const session = currentSession.current
-        const previousTrack = trackOfKind(session?.localStream, 'video')
-        if (!previousTrack || session.mediaPending.has('video')) return false
+        if (!session?.ready || !deviceId || session.mediaPending.has('video')) return false
+        const previousTrack = trackOfKind(session.localStream, 'video')
+        if (previousTrack && previousTrack.getSettings?.().deviceId === deviceId) return true
+
         session.mediaPending.add('video')
         setCallError(null)
         let capture
 
         try {
-            capture = await switchLocalCamera(session.localStream)
+            capture = await selectLocalCamera(session.localStream, deviceId)
             if (currentSession.current !== session) {
                 stopLocalStream(capture)
                 return false
             }
-            if (!capture) return true
+
+            session.selectedCameraId = deviceId
+            if (!capture) {
+                publish(session)
+                return true
+            }
 
             const track = trackOfKind(capture, 'video')
             if (!track) throw new Error('No replacement camera track is available')
-            track.enabled = previousTrack.enabled
-            if (session.mesh) {
-                await session.mesh.replaceLocalTrack(previousTrack, track)
+
+            if (previousTrack) {
+                track.enabled = previousTrack.enabled
+                if (session.mesh) {
+                    await session.mesh.replaceLocalTrack(previousTrack, track)
+                } else {
+                    session.localStream.addTrack(track)
+                    session.localStream.removeTrack(previousTrack)
+                }
+                previousTrack.stop()
             } else {
-                session.localStream.addTrack(track)
-                session.localStream.removeTrack(previousTrack)
+                if (session.localStream) {
+                    session.localStream.addTrack(track)
+                    capture.release?.(false)
+                } else {
+                    session.localStream = capture
+                }
+                session.mesh?.addLocalTrack(track, session.localStream)
+                session.media = { ...session.media, video: true }
+                if (session.joined) sendRoomEvent(session, 'media_state', { media: session.media })
             }
 
-            previousTrack.stop()
+            publish(session)
             return currentSession.current === session
         } catch (error) {
             stopLocalStream(capture)
-            if (currentSession.current === session) setCallError(error.message)
+            if (currentSession.current === session) {
+                setCallError(error?.message || error?.name || 'Unable to select camera')
+            }
             return false
         } finally {
             session.mediaPending.delete('video')
@@ -268,11 +357,15 @@ export function CallContextProvider({ children }) {
     const value = {
         ...call,
         callError,
+        hasLeftCall,
+        localMirrored,
+        cameras,
         joinRoom,
         leaveRoom,
         toggleAudio: () => toggleTrack('audio'),
         toggleVideo: () => toggleTrack('video'),
-        switchCamera
+        flipCamera,
+        selectCamera
     }
     return <CallContext.Provider value={value}>{children}</CallContext.Provider>
 }

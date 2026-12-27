@@ -1,11 +1,11 @@
 import React from 'react'
 import { useAppContext } from './app-context.js'
-import { reduceChatState } from './chat-state.js'
+import { emptyRoom, reduceChatState } from './chat-state.js'
 
-export { appendChatMessage, mergeChatHistory, reduceChatState } from './chat-state.js'
+export { appendChatMessage, emptyRoom, mergeChatHistory, reduceChatState } from './chat-state.js'
 
 const ChatContext = React.createContext(null)
-const emptyChat = { messages: [], rooms: [] }
+const emptyChat = { messages: [], room: emptyRoom }
 
 export function useChatContext() {
     const value = React.useContext(ChatContext)
@@ -29,8 +29,8 @@ export function ChatContextProvider({ children }) {
         })
         const unsubscribeStatus = wsClient.subscribeStatus(status => {
             if (status === 'connected') return
-            setSnapshot(previous => previous?.client === wsClient && previous.state.rooms.length
-                ? { client: wsClient, state: { ...previous.state, rooms: emptyChat.rooms } }
+            setSnapshot(previous => previous?.client === wsClient && previous.state.room.participant_count
+                ? { client: wsClient, state: { ...previous.state, room: emptyRoom } }
                 : previous)
         })
 
@@ -40,7 +40,7 @@ export function ChatContextProvider({ children }) {
         }
     }, [wsClient])
 
-    const { messages, rooms } = snapshot?.client === wsClient ? snapshot.state : emptyChat
+    const { messages, room } = snapshot?.client === wsClient ? snapshot.state : emptyChat
 
     const sendMessage = text => {
         const trimmed = typeof text === 'string' ? text.trim() : ''
@@ -52,7 +52,7 @@ export function ChatContextProvider({ children }) {
 
     const value = {
         messages,
-        rooms: connectionStatus === 'connected' ? rooms : emptyChat.rooms,
+        room: connectionStatus === 'connected' ? room : emptyRoom,
         sendMessage,
         requestHistory
     }

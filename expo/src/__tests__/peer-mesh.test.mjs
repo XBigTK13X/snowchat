@@ -112,7 +112,6 @@ function createHarness() {
     const addManager = (localPeerId, localStream) => {
         const manager = new PeerMeshManager({
             localPeerId,
-            roomId,
             localStream,
             webrtcRuntime: {
                 RTCPeerConnection: MockPeerConnection,
@@ -166,7 +165,7 @@ function peerInfo(peerId) {
 }
 
 function inbound(fromPeerId, type, fields) {
-    return { type, from_peer_id: fromPeerId, room_id: roomId, ...fields }
+    return { type, from_peer_id: fromPeerId, ...fields }
 }
 
 function incomingAnswer(manager) {
@@ -205,8 +204,9 @@ test('three peers create a full mesh with host ICE, local tracks, remote streams
     harness.connections[0].ontrack({ streams: [remoteStream] })
     harness.connections[0].setIceState('connected')
     alex.updatePeerMedia('sam', { audio: false, video: true })
+    alex.updatePeerName('sam', 'Samantha')
     assert.deepEqual(harness.snapshots.get('alex')[0], {
-        peerId: 'sam', displayName: 'sam', stream: remoteStream, audio: false, video: true, iceState: 'connected'
+        peerId: 'sam', displayName: 'Samantha', stream: remoteStream, audio: false, video: true, iceState: 'connected'
     })
     assert.equal(alex.setLocalTrackEnabled('video', false), true)
     assert.equal(tracks[1].enabled, false)

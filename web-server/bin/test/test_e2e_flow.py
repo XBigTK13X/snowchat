@@ -11,14 +11,13 @@ from bin.test.test_signaling import assert_peer_left, assert_update, join, room_
 from settings import config
 
 
-ROOM_ID = 'family-room'
 MEDIA = {'audio': True, 'video': True}
 WEBHOOK_URL = 'http://home-assistant.local/api/webhook/snowchat'
 
 
 def relay(sender, receiver, sender_id, receiver_id, **signal):
-    sender.send_json({**signal, 'room_id': ROOM_ID, 'target_peer_id': receiver_id})
-    assert receiver.receive_json() == {**signal, 'room_id': ROOM_ID, 'from_peer_id': sender_id}
+    sender.send_json({**signal, 'target_peer_id': receiver_id})
+    assert receiver.receive_json() == {**signal, 'from_peer_id': sender_id}
 
 
 def test_family_chat_and_call_flow(chat_log_path, monkeypatch):
@@ -55,35 +54,32 @@ def test_family_chat_and_call_flow(chat_log_path, monkeypatch):
             assert json.loads(lines[0]) == message
             assert client.get('/api/chat/history').raise_for_status().json() == {'messages': [message]}
 
-            assert join(alex, ROOM_ID, media=MEDIA) == {
-                'type': 'room_joined', 'room_id': ROOM_ID, 'peers': [],
-            }
+            assert join(alex, media=MEDIA) == {'type': 'room_joined', 'peers': []}
             for socket in (alex, sam):
-                assert_update(socket, room_info(ROOM_ID, 'Alex'))
+                assert_update(socket, 'Alex')
             assert notification_received.wait(timeout=2)
             request = requests[0]
             assert request.method == 'POST'
             assert request.url == WEBHOOK_URL
             payload = json.loads(request.content)
             assert payload['event'] == 'call_started'
-            assert payload['room_id'] == ROOM_ID
             assert payload['caller_id'] == 'alex-device'
             assert payload['caller_name'] == 'Alex'
             assert payload['media'] == MEDIA
-            assert payload['deep_link'] == 'snowchat://join/family-room'
-            assert payload['android_click_action'] == 'deep-link://snowchat://join/family-room'
-            assert payload['ios_url'] == 'deep-link://snowchat://join/family-room'
+            assert payload['deep_link'] == 'snowchat://join'
+            assert payload['android_click_action'] == 'deep-link://snowchat://join'
+            assert payload['ios_url'] == 'deep-link://snowchat://join'
 
-            assert join(sam, ROOM_ID, media=MEDIA) == {
-                'type': 'room_joined', 'room_id': ROOM_ID,
+            assert join(sam, media=MEDIA) == {
+                'type': 'room_joined',
                 'peers': [{'peer_id': 'alex-device', 'display_name': 'Alex', 'media': MEDIA}],
             }
             assert alex.receive_json() == {
-                'type': 'peer_joined', 'room_id': ROOM_ID,
+                'type': 'peer_joined',
                 'peer': {'peer_id': 'sam-device', 'display_name': 'Sam', 'media': MEDIA},
             }
             for socket in (alex, sam):
-                assert_update(socket, room_info(ROOM_ID, 'Alex', 'Sam'))
+                assert_update(socket, 'Alex', 'Sam')
 
             relay(sam, alex, 'sam-device', 'alex-device', type='signal_offer', ice_restart=False,
                   description={'type': 'offer', 'sdp': 'v=0\r\na=ice-ufrag:sam1\r\n'})
@@ -103,16 +99,16 @@ def test_family_chat_and_call_flow(chat_log_path, monkeypatch):
                   description={'type': 'answer', 'sdp': 'v=0\r\na=ice-ufrag:alex2\r\n'})
 
             media = {'audio': True, 'video': False}
-            alex.send_json({'type': 'media_state', 'room_id': ROOM_ID, 'media': media})
+            alex.send_json({'type': 'media_state', 'media': media})
             assert sam.receive_json() == {
-                'type': 'peer_media_state', 'room_id': ROOM_ID, 'peer_id': 'alex-device', 'media': media,
+                'type': 'peer_media_state', 'peer_id': 'alex-device', 'media': media,
             }
-            alex.send_json({'type': 'room_leave', 'room_id': ROOM_ID})
-            assert_peer_left(sam, 'alex-device', ROOM_ID)
+            alex.send_json({'type': 'room_leave'})
+            assert_peer_left(sam, 'alex-device')
             for socket in (alex, sam):
-                assert_update(socket, room_info(ROOM_ID, 'Sam'))
+                assert_update(socket, 'Sam')
         assert_update(alex)
-        assert client.get('/api/rooms').raise_for_status().json() == {'rooms': []}
+        assert client.get('/api/room').raise_for_status().json() == {'room': room_info()}
         assert client.get('/api/health').raise_for_status().json()['participant_count'] == 1
 
     assert len(requests) == 1

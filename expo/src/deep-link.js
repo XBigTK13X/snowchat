@@ -1,19 +1,20 @@
-import { sanitizeRoomId } from './util.js'
-
 export function parseDeepLink(rawUrl) {
     if (typeof rawUrl !== 'string') return null
 
     const url = rawUrl.trim().replace(/^deep-link:\/\//i, '')
-    const match = /^(?:snowchat|com\.simplepathstudios\.snowchat):\/\/join\/([^/?#]+)(?:\?([^#]*))?$/i.exec(url)
+    const match = /^(?:snowchat|com\.simplepathstudios\.snowchat):\/\/join(?:\/([^/?#]+))?(?:\?([^#]*))?$/i.exec(url)
     if (!match) return null
 
     const [, roomSegment, query = ''] = match
     try {
-        const roomId = sanitizeRoomId(decodeURIComponent(roomSegment))
-        if (!roomId) return null
+        if (roomSegment !== undefined) {
+            const decodedRoom = decodeURIComponent(roomSegment).trim()
+            if (!/^[a-zA-Z0-9_-]{1,64}$/.test(decodedRoom)) return null
+        }
 
         const flags = new Map()
         for (const entry of query.split('&')) {
+            if (!entry) continue
             const separator = entry.indexOf('=')
             const key = decodeURIComponent(separator < 0 ? entry : entry.slice(0, separator))
             const value = decodeURIComponent(separator < 0 ? '' : entry.slice(separator + 1))
@@ -22,7 +23,7 @@ export function parseDeepLink(rawUrl) {
             flags.set(key, value === '1')
         }
 
-        return { roomId, initialAudio: flags.get('audio'), initialVideo: flags.get('video') }
+        return { initialAudio: flags.get('audio'), initialVideo: flags.get('video') }
     } catch {
         return null
     }

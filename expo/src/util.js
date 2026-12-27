@@ -7,10 +7,12 @@ export function httpToWsUrl(value) {
     return url.toString()
 }
 
-export function sanitizeRoomId(value) {
-    if (typeof value !== 'string') return ''
-    const roomId = value.trim()
-    return /^[a-zA-Z0-9_-]{1,64}$/.test(roomId) ? roomId : ''
+export function generateDefaultDisplayName(deviceId) {
+    const cleaned = typeof deviceId === 'string'
+        ? deviceId.replace(/[^a-zA-Z0-9]/g, '').toUpperCase()
+        : ''
+    const suffix = cleaned.slice(0, 4) || Math.floor(1000 + Math.random() * 9000).toString()
+    return `Guest-${suffix}`
 }
 
 export function formatMessageTime(value) {
@@ -19,4 +21,4 @@ export function formatMessageTime(value) {
     return timestamp.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 }
 
-export default { httpToWsUrl, sanitizeRoomId, formatMessageTime }
+export default { httpToWsUrl, generateDefaultDisplayName, formatMessageTime }

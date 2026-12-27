@@ -9,17 +9,48 @@ export function acquireLocalStream({ audio, video }) {
     return mediaDevices.getUserMedia({ audio, video })
 }
 
-export async function switchLocalCamera(localStream) {
-    const [track] = localStream?.getVideoTracks() ?? []
-    if (!track) return null
+export async function listVideoInputs() {
+    if (typeof mediaDevices?.enumerateDevices !== 'function') return []
+    const allDevices = await mediaDevices.enumerateDevices()
+    const cameras = []
+    let cameraNumber = 0
+    for (const device of allDevices) {
+        if (device?.kind !== 'videoinput' || !device.deviceId) continue
+        cameraNumber += 1
+        const trimmedLabel = typeof device.label === 'string' ? device.label.trim() : ''
+        const fallbackLabel = device.facing === 'front'
+            ? 'Front Camera'
+            : device.facing === 'environment'
+                ? 'Back Camera'
+                : `Camera ${cameraNumber}`
+        cameras.push({
+            deviceId: device.deviceId,
+            label: trimmedLabel || fallbackLabel
+        })
+    }
+    return cameras
+}
 
-    const { deviceId, facingMode, ...constraints } = track.getConstraints()
-    const currentFacingMode = track.getSettings().facingMode ?? facingMode
-    await track.applyConstraints({
-        ...constraints,
-        facingMode: currentFacingMode === 'environment' ? 'user' : 'environment'
-    })
-    return null
+export async function selectLocalCamera(localStream, deviceId) {
+    if (!deviceId) return null
+    const [track] = localStream?.getVideoTracks() ?? []
+    if (!track) {
+        return mediaDevices.getUserMedia({ audio: false, video: { deviceId } })
+    }
+
+    const constraints = track.getConstraints?.() ?? {}
+    const { facingMode, ...restConstraints } = constraints
+    if (typeof track.applyConstraints === 'function') {
+        await track.applyConstraints({ ...restConstraints, deviceId })
+        return null
+    }
+    throw new Error('Camera selection is not supported on this device')
+}
+
+export function subscribeDeviceChanges(handler) {
+    if (typeof mediaDevices?.addEventListener !== 'function') return () => {}
+    mediaDevices.addEventListener('devicechange', handler)
+    return () => mediaDevices.removeEventListener('devicechange', handler)
 }
 
 export function stopLocalStream(localStream) {
@@ -28,7 +59,7 @@ export function stopLocalStream(localStream) {
     localStream.release()
 }
 
-export function VideoStreamView({ stream, muted, objectFit = 'cover', ...props }) {
+export function VideoStreamView({ stream, muted, objectFit = 'cover', mirror = false, ...props }) {
     if (!stream) return null
-    return <RTCView {...props} streamURL={stream.toURL()} objectFit={objectFit} />
+    return <RTCView {...props} streamURL={stream.toURL()} objectFit={objectFit} mirror={mirror} />
 }

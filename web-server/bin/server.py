@@ -37,27 +37,20 @@ async def post_call_notification(url, token, payload):
 
 class CallNotifier:
     def __init__(self):
-        self.last_notification: dict[str, float] = {}
+        self.last_notification: float | None = None
         self.tasks: set[asyncio.Task] = set()
 
-    def schedule(self, room_id, peer):
+    def schedule(self, peer):
         url = config.ha_webhook_url
         if not url:
             return
         now = monotonic()
-        cutoff = now - config.call_notify_cooldown_seconds
-        self.last_notification = {
-            notified_room: last_time
-            for notified_room, last_time in self.last_notification.items()
-            if last_time > cutoff
-        }
-        if room_id in self.last_notification:
+        if self.last_notification is not None and now - self.last_notification < config.call_notify_cooldown_seconds:
             return
-        self.last_notification[room_id] = now
-        deep_link = f'{config.app_scheme}://join/{room_id}'
+        self.last_notification = now
+        deep_link = f'{config.app_scheme}://join'
         payload = {
             'event': 'call_started',
-            'room_id': room_id,
             'caller_id': peer.peer_id,
             'caller_name': peer.display_name,
             'media': peer.media,
@@ -94,8 +87,8 @@ async def health(request: Request):
     return {
         'status': 'ok',
         'version': config.server_version,
-        'room_count': len(hub.rooms),
         'participant_count': len(hub.peers),
+        'call_participant_count': len(hub.room_members),
     }
 
 
@@ -104,9 +97,9 @@ async def chat_history(limit: int | None = None):
     return {'messages': store.history(limit)}
 
 
-@app.get('/api/rooms')
-async def rooms(request: Request):
-    return {'rooms': request.app.state.hub.room_summaries()}
+@app.get('/api/room')
+async def room(request: Request):
+    return {'room': request.app.state.hub.room_summary()}
 
 
 def required_text(event, key):
@@ -152,7 +145,7 @@ async def chat_socket(websocket: WebSocket):
                     if peer is not None:
                         raise ValueError('Already connected')
                     peer_id = required_text(event, 'peer_id')
-                    display_name = required_text(event, 'display_name')
+                    display_name = required_text(event, 'display_name').strip()
                     if peer_id in hub.peers:
                         raise ValueError('Peer ID already connected')
                     history = store.history()
@@ -162,10 +155,14 @@ async def chat_socket(websocket: WebSocket):
                         'type': 'welcome',
                         'peer_id': peer_id,
                         'history': history,
-                        'rooms': hub.room_summaries(),
+                        'room': hub.room_summary(),
                     })
                 elif peer is None:
                     raise ValueError('Send hello first')
+                elif event_type == 'set_display_name':
+                    display_name = required_text(event, 'display_name').strip()
+                    await hub.update_display_name(peer, display_name)
+                    await peer.send({'type': 'display_name_updated', 'display_name': display_name})
                 elif event_type == 'chat_send':
                     text = required_text(event, 'text').strip()
                     if len(text) > config.max_message_length:

@@ -1,29 +1,20 @@
 import React from 'react'
+import { Platform } from 'react-native'
+import Constants from 'expo-constants'
 import * as Linking from 'expo-linking'
 import Snow from '@snowsuite/expo-snowui'
 import uuid from 'react-native-uuid'
 import constants from './constant.js'
 import { parseDeepLink } from './deep-link.js'
+import { discoverServer, normalizeOrigin } from './server-discovery.js'
+import { config } from './settings.js'
+import { generateDefaultDisplayName } from './util.js'
 import { SnowChatWsClient } from './ws-client.js'
 
 const AppContext = React.createContext(null)
 const { storageKey } = constants
 const getOfflineStatus = () => 'disconnected'
-
-function getServerOrigin(value) {
-    if (typeof value !== 'string') return null
-
-    const input = value.trim().replace(/^https?:/i, protocol => protocol.toLowerCase())
-    if (!/^https?:\/\/[^/\s@?#]+(?:\/[^\s?#]*)?$/.test(input) || input.includes('\\')) return null
-
-    try {
-        const url = new URL(input)
-        if (!url.hostname) return null
-        return url.origin
-    } catch {
-        return null
-    }
-}
+const retryDiscoveryDelayMs = 5000
 
 function parseStoredJson(value) {
     if (typeof value !== 'string') return value
@@ -34,25 +25,31 @@ function parseStoredJson(value) {
     }
 }
 
-function normalizeClientOptions(options) {
-    return {
-        defaultVideo: typeof options?.defaultVideo === 'boolean' ? options.defaultVideo : false,
-        defaultAudio: typeof options?.defaultAudio === 'boolean' ? options.defaultAudio : true
-    }
-}
-
 function loadProfile() {
+    const storedDeviceId = Snow.loadData(storageKey.deviceId)
+    const deviceId = String(storedDeviceId || uuid.v4())
     const storedName = Snow.loadData(storageKey.displayName)
     const decodedName = typeof storedName === 'string' && storedName.startsWith('"')
         ? parseStoredJson(storedName)
         : storedName
+    const trimmedName = decodedName == null ? '' : String(decodedName).trim()
 
     return {
-        webApiUrl: getServerOrigin(Snow.loadData(storageKey.webApiUrl)),
-        displayName: decodedName == null ? '' : String(decodedName).trim(),
-        storedDeviceId: Snow.loadData(storageKey.deviceId),
-        clientOptions: normalizeClientOptions(parseStoredJson(Snow.loadData(storageKey.clientOptions)))
+        savedWebApiUrl: normalizeOrigin(Snow.loadData(storageKey.webApiUrl)),
+        displayName: trimmedName || generateDefaultDisplayName(deviceId),
+        hasStoredName: Boolean(trimmedName),
+        deviceId,
+        hasStoredDeviceId: Boolean(storedDeviceId)
     }
+}
+
+function getExpoHostUri() {
+    return (
+        Constants.expoConfig?.hostUri
+        ?? Constants.manifest2?.extra?.expoGo?.debuggerHost
+        ?? Constants.linkingUri
+        ?? null
+    )
 }
 
 export function useAppContext() {
@@ -63,29 +60,74 @@ export function useAppContext() {
 
 export function AppContextProvider({ children }) {
     const [profile] = React.useState(loadProfile)
-    const [{ webApiUrl, displayName }, setIdentity] = React.useState(profile)
-    const [deviceId] = React.useState(() => String(profile.storedDeviceId || uuid.v4()))
-    const [clientOptions, setOptions] = React.useState(profile.clientOptions)
+    const [webApiUrl, setWebApiUrl] = React.useState(null)
+    const [discoveryStatus, setDiscoveryStatus] = React.useState('searching')
+    const [discoveryAttempt, setDiscoveryAttempt] = React.useState(0)
+    const [displayName, setDisplayName] = React.useState(profile.displayName)
     const [pendingDeepLink, setPendingDeepLink] = React.useState(null)
+    const displayNameRef = React.useRef(displayName)
+    displayNameRef.current = displayName
+
+    React.useEffect(() => {
+        if (!profile.hasStoredDeviceId) {
+            Snow.saveData(storageKey.deviceId, profile.deviceId).catch(error => console.error(error))
+        }
+        if (!profile.hasStoredName) {
+            Snow.saveData(storageKey.displayName, JSON.stringify(profile.displayName)).catch(error => console.error(error))
+        }
+    }, [profile])
+
+    React.useEffect(() => {
+        const controller = new AbortController()
+        let retryTimer = null
+        let active = true
+
+        setDiscoveryStatus('searching')
+        discoverServer({
+            location: Platform.OS === 'web' ? globalThis.location ?? null : null,
+            hostUri: Platform.OS === 'web' ? null : getExpoHostUri(),
+            platformOs: Platform.OS,
+            configuredUrls: [config.vondoomWebApiUrl, config.beastWebApiUrl],
+            savedUrl: profile.savedWebApiUrl,
+            ports: [config.apiPort, config.proxyPort],
+            signal: controller.signal
+        }).then(foundUrl => {
+            if (!active || controller.signal.aborted) return
+            if (foundUrl) {
+                setWebApiUrl(foundUrl)
+                setDiscoveryStatus('ready')
+                Snow.saveData(storageKey.webApiUrl, foundUrl).catch(error => console.error(error))
+            } else {
+                setWebApiUrl(null)
+                setDiscoveryStatus('not_found')
+                retryTimer = setTimeout(() => {
+                    if (active) setDiscoveryAttempt(attempt => attempt + 1)
+                }, retryDiscoveryDelayMs)
+            }
+        }).catch(() => {
+            if (!active || controller.signal.aborted) return
+            setDiscoveryStatus('not_found')
+        })
+
+        return () => {
+            active = false
+            controller.abort()
+            if (retryTimer !== null) clearTimeout(retryTimer)
+        }
+    }, [discoveryAttempt, profile.savedWebApiUrl])
 
     const wsClient = React.useMemo(() => {
-        if (!webApiUrl || !displayName) return null
+        if (!webApiUrl) return null
 
         const url = webApiUrl.replace(/^http/, 'ws') + '/ws'
-        return new SnowChatWsClient({ url, peerId: deviceId, displayName })
-    }, [webApiUrl, displayName, deviceId])
+        return new SnowChatWsClient({ url, peerId: profile.deviceId, displayName: displayNameRef.current })
+    }, [webApiUrl, profile.deviceId])
 
     const connectionStatus = React.useSyncExternalStore(
         React.useCallback(handler => wsClient?.subscribeStatus(handler) ?? (() => {}), [wsClient]),
         React.useCallback(() => wsClient?.getStatus() ?? getOfflineStatus(), [wsClient]),
         getOfflineStatus
     )
-
-    React.useEffect(() => {
-        if (!profile.storedDeviceId) {
-            Snow.saveData(storageKey.deviceId, deviceId).catch(error => console.error(error))
-        }
-    }, [deviceId, profile.storedDeviceId])
 
     React.useEffect(() => {
         if (!wsClient) return
@@ -121,40 +163,29 @@ export function AppContextProvider({ children }) {
         }
     }, [])
 
-    const completeSignIn = async ({ webApiUrl, displayName }) => {
-        const origin = getServerOrigin(webApiUrl)
-        const name = typeof displayName === 'string' ? displayName.trim() : ''
-        if (!origin || !name) throw new Error('Enter an HTTP or HTTPS server URL and a display name')
+    const updateDisplayName = async nextName => {
+        const trimmed = typeof nextName === 'string' ? nextName.trim() : ''
+        if (!trimmed) throw new Error('Enter a display name')
 
-        await Promise.all([
-            Snow.saveData(storageKey.webApiUrl, origin),
-            Snow.saveData(storageKey.displayName, JSON.stringify(name))
-        ])
-        setIdentity({ webApiUrl: origin, displayName: name })
+        await Snow.saveData(storageKey.displayName, JSON.stringify(trimmed))
+        displayNameRef.current = trimmed
+        setDisplayName(trimmed)
+        wsClient?.setDisplayName(trimmed)
     }
 
-    const signOut = async () => {
-        await Snow.saveData(storageKey.displayName, null)
-        setIdentity({ webApiUrl, displayName: '' })
-        setPendingDeepLink(null)
-    }
-
-    const setClientOptions = async options => {
-        const updated = normalizeClientOptions({ ...clientOptions, ...options })
-        await Snow.saveData(storageKey.clientOptions, JSON.stringify(updated))
-        setOptions(updated)
-    }
+    const retryDiscovery = React.useCallback(() => {
+        setDiscoveryAttempt(attempt => attempt + 1)
+    }, [])
 
     const value = {
         webApiUrl,
+        discoveryStatus,
+        retryDiscovery,
         displayName,
-        deviceId,
-        clientOptions,
-        setClientOptions,
+        updateDisplayName,
+        deviceId: profile.deviceId,
         pendingDeepLink,
         setPendingDeepLink,
-        completeSignIn,
-        signOut,
         wsClient,
         connectionStatus
     }

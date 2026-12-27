@@ -17,7 +17,7 @@ actions:
       - action: notify.mobile_app_alex_android
         data:
           title: Snowchat call
-          message: "{{ trigger.json.caller_name }} started a call in {{ trigger.json.room_id }}."
+          message: "{{ trigger.json.caller_name }} started a call."
           data:
             ttl: 0
             priority: high
@@ -31,7 +31,7 @@ actions:
       - action: notify.mobile_app_sam_iphone
         data:
           title: Snowchat call
-          message: "{{ trigger.json.caller_name }} started a call in {{ trigger.json.room_id }}."
+          message: "{{ trigger.json.caller_name }} started a call."
           data:
             push:
               interruption-level: time-sensitive

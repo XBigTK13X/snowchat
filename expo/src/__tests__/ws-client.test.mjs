@@ -164,3 +164,21 @@ test('explicit disconnect cancels retries and ignores callbacks from obsolete so
     assert.equal(sockets[1].readyState, 3)
     assert.equal(client.getStatus(), 'disconnected')
 })
+
+test('updates display name live and reuses it on reconnect', ({ mock }) => {
+    const { client, sockets } = createHarness(mock)
+    client.connect()
+    const [first] = sockets
+    first.open()
+
+    assert.equal(client.setDisplayName('  '), false)
+    assert.equal(client.setDisplayName('  Jordan  '), true)
+    assert.deepEqual(first.sent.at(-1), { type: 'set_display_name', display_name: 'Jordan' })
+
+    first.close()
+    mock.timers.tick(1000)
+    const second = sockets.at(-1)
+    second.open()
+    assert.deepEqual(second.sent[0], { type: 'hello', peer_id: 'device-id', display_name: 'Jordan' })
+    client.disconnect()
+})

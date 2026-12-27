@@ -4,10 +4,10 @@ import pkg from '../../package.json'
 import { config } from '../settings'
 import { AppContextProvider, useAppContext } from '../app-context'
 import { ChatContextProvider } from '../chat-context'
-import { CallContextProvider } from '../call-context'
+import { CallContextProvider, useCallContext } from '../call-context'
 import { routes } from '../routes'
 import { pages } from '../pages'
-import AuthPageLoader from './auth/auth-page-loader'
+import AppShell from './app-shell'
 
 const appStyle = {
     color: {
@@ -26,45 +26,36 @@ const SnowApp = Snow.createSnowApp({
 
 function PageWrapper() {
     const { CurrentPage, currentRoute, navPush } = Snow.useSnowContext()
-    const { webApiUrl, displayName, clientOptions, pendingDeepLink, setPendingDeepLink } = useAppContext()
+    const { wsClient, pendingDeepLink, setPendingDeepLink } = useAppContext()
+    const { joinRoom } = useCallContext()
 
     const navPushRef = React.useRef(navPush)
     navPushRef.current = navPush
-    const dispatchedLink = React.useRef(null)
+    const joinRoomRef = React.useRef(joinRoom)
+    joinRoomRef.current = joinRoom
     const routePath = currentRoute.routePath
-    const routeParams = currentRoute.routeParams
 
     React.useEffect(() => {
-        if (!routePath || !webApiUrl || !displayName || !pendingDeepLink) return
+        if (!wsClient || !pendingDeepLink) return
 
-        const params = {
-            roomId: pendingDeepLink.roomId,
-            autoJoin: true,
-            initialVideo: pendingDeepLink.initialVideo ?? clientOptions.defaultVideo,
-            initialAudio: pendingDeepLink.initialAudio ?? clientOptions.defaultAudio
+        const options = {
+            initialAudio: pendingDeepLink.initialAudio,
+            initialVideo: pendingDeepLink.initialVideo
         }
-        const arrived = routePath === routes.call &&
-            Object.entries(params).every(([key, value]) => routeParams?.[key] === value)
-
-        if (arrived) {
-            dispatchedLink.current = null
-            setPendingDeepLink(current => current === pendingDeepLink ? null : current)
-        } else if (dispatchedLink.current !== pendingDeepLink) {
-            dispatchedLink.current = pendingDeepLink
-            navPushRef.current({ path: routes.call, params, func: false })
+        if (routePath !== routes.call) {
+            navPushRef.current({ path: routes.call, func: false })
         }
-    }, [routePath, routeParams, webApiUrl, displayName, pendingDeepLink, clientOptions, setPendingDeepLink])
+        joinRoomRef.current(options)
+        setPendingDeepLink(current => current === pendingDeepLink ? null : current)
+    }, [routePath, wsClient, pendingDeepLink, setPendingDeepLink])
 
     if (!CurrentPage) return null
-    if (currentRoute.routePath === routes.signIn || currentRoute.routePath === '/') {
-        return <CurrentPage />
-    }
-    return <AuthPageLoader />
+    return <AppShell />
 }
 
 export default function PageLoader() {
     return (
-        <SnowApp DEBUG_SNOW={config.debugSnowui} snowStyle={appStyle} routePaths={routes} routePages={pages} initialRoutePath={routes.signIn} fullscreen={false}>
+        <SnowApp DEBUG_SNOW={config.debugSnowui} snowStyle={appStyle} routePaths={routes} routePages={pages} initialRoutePath={routes.call} fullscreen={false}>
             <AppContextProvider>
                 <ChatContextProvider>
                     <CallContextProvider>

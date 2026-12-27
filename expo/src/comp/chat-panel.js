@@ -1,13 +1,16 @@
-import Common from '../../../common'
-import { useAppContext } from '../../../app-context'
-import { useChatContext } from '../../../chat-context'
-import ChatMessageList from '../../../comp/chat-message-list'
-import { screenStyle } from '../../../comp/screen-style'
-import { routes } from '../../../routes'
+import Common from '../common'
+import { useAppContext } from '../app-context'
+import { useChatContext } from '../chat-context'
+import ChatMessageList from './chat-message-list'
+import { screenStyle } from './screen-style'
 
 const { React, KeyboardAvoidingView, Platform, Snow, Text, TextInput } = Common
 
 const styles = {
+    panel: {
+        flex: 1, minHeight: 0, paddingHorizontal: 12, paddingVertical: 10, gap: 8, backgroundColor: '#0A0A0A'
+    },
+    title: { fontSize: 18, fontWeight: '700', color: '#EBEBEB' },
     composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
     field: {
         flex: 1, minHeight: 44, maxHeight: 112, paddingHorizontal: 12, paddingVertical: 10,
@@ -15,8 +18,7 @@ const styles = {
     }
 }
 
-export default function ChatPage() {
-    const { navPush } = Common.useSnowContext()
+export default function ChatPanel() {
     const { deviceId, connectionStatus } = useAppContext()
     const { messages, sendMessage } = useChatContext()
     const [draft, setDraft] = React.useState('')
@@ -33,21 +35,12 @@ export default function ChatPage() {
         }
     }
 
-    const startCall = initialVideo => navPush({
-        path: routes.call,
-        params: { roomId: 'family-room', autoJoin: true, initialAudio: true, initialVideo }
-    })
-
     return (
         <KeyboardAvoidingView
-            style={screenStyle.screen}
+            style={styles.panel}
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-            <Snow.Text style={screenStyle.title}>Chat</Snow.Text>
-            <Snow.View style={screenStyle.row} focusKey="chat-quick-calls">
-                <Snow.TextButton xx={0} yy={0} title="Voice Call" short onPress={startCall(false)} />
-                <Snow.TextButton xx={1} yy={0} title="Video Call" short onPress={startCall(true)} />
-            </Snow.View>
+            <Snow.Text style={styles.title}>Chat</Snow.Text>
             <ChatMessageList messages={messages} deviceId={deviceId} />
             {error ? <Text style={screenStyle.error} accessibilityRole="alert">{error}</Text> : null}
             <Snow.View style={styles.composer} focusKey="chat-composer">

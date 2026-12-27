@@ -1,19 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { httpToWsUrl, sanitizeRoomId, formatMessageTime } from '../util.js'
+import { httpToWsUrl, generateDefaultDisplayName, formatMessageTime } from '../util.js'
 
 test('converts HTTP and HTTPS URLs while preserving paths', () => {
     assert.equal(httpToWsUrl('http://localhost:11063/ws'), 'ws://localhost:11063/ws')
-    assert.equal(httpToWsUrl('https://example.com/ws?room=1'), 'wss://example.com/ws?room=1')
+    assert.equal(httpToWsUrl('https://example.com/ws'), 'wss://example.com/ws')
     assert.throws(() => httpToWsUrl('ftp://example.com'))
 })
 
-test('validates trimmed room IDs against the protocol', () => {
-    assert.equal(sanitizeRoomId(' family-room_1 '), 'family-room_1')
-    assert.equal(sanitizeRoomId('a'.repeat(64)), 'a'.repeat(64))
-    for (const value of ['', 'bad room', 'bad/room', 'a'.repeat(65), null]) {
-        assert.equal(sanitizeRoomId(value), '')
-    }
+test('generates a deterministic default display name from device ID', () => {
+    assert.equal(generateDefaultDisplayName('a1b2-c3d4-e5f6'), 'Guest-A1B2')
+    assert.match(generateDefaultDisplayName(''), /^Guest-\d{4}$/)
 })
 
 test('formats valid timestamps and handles invalid values', () => {

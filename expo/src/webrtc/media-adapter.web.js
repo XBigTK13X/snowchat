@@ -1,4 +1,5 @@
 import React from 'react'
+import { listWebCameras, selectWebCamera } from './camera-switch.js'
 
 export function getWebRtcRuntime() {
     const { RTCPeerConnection, RTCSessionDescription, RTCIceCandidate } = globalThis
@@ -7,42 +8,45 @@ export function getWebRtcRuntime() {
 }
 
 export function acquireLocalStream({ audio, video }) {
-    return getUserMedia({ audio, video })
-}
-
-function getUserMedia(constraints) {
     const mediaDevices = globalThis.navigator?.mediaDevices
     if (!mediaDevices?.getUserMedia) throw new Error('Media capture requires HTTPS or localhost')
-    return mediaDevices.getUserMedia(constraints)
+    return mediaDevices.getUserMedia({ audio, video })
 }
 
-export async function switchLocalCamera(localStream) {
-    const [track] = localStream?.getVideoTracks() ?? []
-    if (!track) return null
+export function listVideoInputs() {
+    return listWebCameras()
+}
 
-    const { facingMode, deviceId } = track.getSettings()
-    const devices = facingMode ? [] : await globalThis.navigator.mediaDevices.enumerateDevices()
-    const alternateCamera = devices.find(device => device.kind === 'videoinput' && device.deviceId !== deviceId)
-    const video = alternateCamera
-        ? { deviceId: { exact: alternateCamera.deviceId } }
-        : { facingMode: { exact: facingMode === 'environment' ? 'user' : 'environment' } }
-    return getUserMedia({ audio: false, video })
+export function selectLocalCamera(localStream, deviceId) {
+    return selectWebCamera(localStream, deviceId)
+}
+
+export function subscribeDeviceChanges(handler) {
+    const mediaDevices = globalThis.navigator?.mediaDevices
+    if (typeof mediaDevices?.addEventListener !== 'function') return () => {}
+    mediaDevices.addEventListener('devicechange', handler)
+    return () => mediaDevices.removeEventListener('devicechange', handler)
 }
 
 export function stopLocalStream(localStream) {
     for (const track of localStream?.getTracks() ?? []) track.stop()
 }
 
-export function VideoStreamView({ stream, muted = false, style, objectFit = 'cover', mirror, ...props }) {
+export function VideoStreamView({ stream, trackId, muted = false, style, objectFit = 'cover', mirror, ...props }) {
     const ref = React.useRef(null)
 
     React.useEffect(() => {
         const element = ref.current
+        if (!element) return
+        element.srcObject = null
         element.srcObject = stream ?? null
+        if (stream && typeof element.play === 'function') {
+            element.play().catch(() => {})
+        }
         return () => {
             element.srcObject = null
         }
-    }, [stream])
+    }, [stream, trackId])
 
     return <video {...props} ref={ref} autoPlay playsInline muted={muted} style={{ objectFit, transform: mirror ? 'scaleX(-1)' : undefined, ...style }} />
 }

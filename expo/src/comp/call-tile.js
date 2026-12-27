@@ -24,15 +24,23 @@ const iceLabels = {
     closed: 'Disconnected'
 }
 
-export default function CallTile({ displayName, stream, audio, video, iceState, local = false, style }) {
+export default function CallTile({ displayName, stream, trackId, mirrored = false, audio, video, iceState, local = false, style }) {
     const initials = displayName.trim().split(/\s+/).slice(0, 2).map(part => Array.from(part)[0] ?? '').join('').toUpperCase()
-    const showVideo = Boolean(video && stream?.getVideoTracks().length)
+    const videoTracks = stream?.getVideoTracks() ?? []
+    const activeTrackId = trackId ?? videoTracks[0]?.id ?? null
+    const showVideo = Boolean(video && videoTracks.length)
     const playRemoteAudio = isWeb && !local && Boolean(stream)
 
     return (
         <View style={[styles.tile, style]}>
             {showVideo || playRemoteAudio ? (
-                <VideoStreamView stream={stream} muted={local || audio === false} mirror={local} style={showVideo ? styles.video : styles.audio} />
+                <VideoStreamView
+                    stream={stream}
+                    trackId={activeTrackId}
+                    muted={local || audio === false}
+                    mirror={local ? mirrored : false}
+                    style={showVideo ? styles.video : styles.audio}
+                />
             ) : null}
             <View style={styles.center}>
                 {showVideo ? null : (
