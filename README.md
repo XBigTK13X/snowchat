@@ -4,7 +4,7 @@ Snowchat is a planned self-hosted, LAN-first family voice, video, and persistent
 
 ## Local development
 
-The client and server are planned in subsequent tasks and are not yet present. Once scaffolded, start the backend with:
+Start the backend with:
 
 ```bash
 cd web-server

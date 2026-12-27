@@ -30,9 +30,9 @@ Initialize the Python 3.12 FastAPI backend under `web-server/` using `uv`, imple
 - CORS middleware must allow `*` (matching `snowgroove`/`snowstream` LAN usage).
 
 ## Implementation Steps
-- [ ] Create `web-server/pyproject.toml` targeting Python `>=3.12` with dependencies `fastapi`, `uvicorn[standard]`, `httpx`, and `pytest`, plus `[tool.ruff.format]` `quote-style = "single"`.
-- [ ] Run `cd web-server && uv sync` to create the lockfile and virtual environment.
-- [ ] Create `web-server/settings.py` with a `Config` class and automatic `SNOWCHAT_<UPPER_KEY>` environment variable overrides (coercing booleans and integers appropriately):
+- [x] Create `web-server/pyproject.toml` targeting Python `>=3.12` with dependencies `fastapi`, `uvicorn[standard]`, `httpx`, and `pytest`, plus `[tool.ruff.format]` `quote-style = "single"`.
+- [x] Run `cd web-server && uv sync` to create the lockfile and virtual environment.
+- [x] Create `web-server/settings.py` with a `Config` class and automatic `SNOWCHAT_<UPPER_KEY>` environment variable overrides (coercing booleans and integers appropriately):
   - `server_version = '0.1.0'`
   - `host = '0.0.0.0'`
   - `port = 10073`
@@ -45,13 +45,13 @@ Initialize the Python 3.12 FastAPI backend under `web-server/` using `uv`, imple
   - `ha_auth_token = ''`
   - `call_notify_cooldown_seconds = 30`
   - `log_level = 'INFO'`
-- [ ] Create `web-server/bin/server.py` implementing:
+- [x] Create `web-server/bin/server.py` implementing:
   - `ChatStore` (or compact helper functions) for append-only `.jsonl` writing (`asyncio.Lock`) and tail reading last `N` valid JSON objects.
   - `ConnectionHub` tracking connected WebSocket clients (`peer_id`, `display_name`, `websocket`) and room state scaffold (`rooms` dict ready for Task 03).
   - FastAPI `app` with CORS, `GET /api/health`, `GET /api/chat/history`, `GET /api/rooms`, and `WS /ws` (also aliased at `/api/ws` if helpful for reverse-proxy compatibility).
   - WebSocket handling for `hello` -> `welcome` (including tail `history` and `rooms`), `chat_send` -> persist + broadcast `chat_message` to all connected clients, `chat_history` -> reply with `chat_history`, `ping` -> `pong`, and malformed JSON / unknown type -> `error`.
   - Clean disconnect removal and graceful handling of broken client sockets during broadcast.
-- [ ] Create `web-server/bin/test/test_chat.py` using FastAPI `TestClient` and `tmp_path` (via `os.path.join(str(tmp_path), 'chat.jsonl')`) to test:
+- [x] Create `web-server/bin/test/test_chat.py` using FastAPI `TestClient` and `tmp_path` (via `os.path.join(str(tmp_path), 'chat.jsonl')`) to test:
   - `GET /api/health` returns `200` with status and version.
   - Empty history returns `[]` before any messages are sent.
   - Two WebSocket clients connect with `hello`, receive `welcome`, one sends `chat_send`, both receive `chat_message` with valid `id`, `sender_id`, `sender_name`, `text`, `timestamp`.
@@ -62,9 +62,9 @@ Initialize the Python 3.12 FastAPI backend under `web-server/` using `uv`, imple
   - `ping` returns `pong`.
 
 ## Verification Steps
-- [ ] Run backend tests: `cd web-server && uv run pytest bin/test/test_chat.py -v` and confirm all tests pass.
-- [ ] Verify server imports and starts cleanly: `cd web-server && uv run python -c "import sys; sys.path.insert(0, '.'); from bin.server import app; print(len(app.routes))"`.
-- [ ] Check `web-server/settings.py` and `web-server/bin/server.py` have no comments, no single-character variable names, and no `pathlib` `/` usage.
+- [x] Run backend tests: `cd web-server && uv run pytest bin/test/test_chat.py -v` and confirm all tests pass.
+- [x] Verify server imports and starts cleanly: `cd web-server && uv run python -c "import sys; sys.path.insert(0, '.'); from bin.server import app; print(len(app.routes))"`.
+- [x] Check `web-server/settings.py` and `web-server/bin/server.py` have no comments, no single-character variable names, and no `pathlib` `/` usage.
 
 ## Acceptance Criteria
 - `web-server/` runs cleanly via `uv`, persists chat messages line-by-line in `.jsonl`, serves recent history over HTTP and WebSocket, broadcasts live chat messages to all connected clients, and passes all unit tests.
