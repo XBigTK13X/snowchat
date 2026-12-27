@@ -23,7 +23,7 @@ Add a full end-to-end integration test exercising the real server + chat persist
 - Fix any failing test, broken import, or style/constraint violation found during the audit before checking off items.
 
 ## Implementation Steps
-- [ ] Create `web-server/bin/test/test_e2e_flow.py` testing the complete household workflow in one end-to-end scenario:
+- [x] Create `web-server/bin/test/test_e2e_flow.py` testing the complete household workflow in one end-to-end scenario:
   - Client A and Client B connect over WebSocket and exchange `hello`/`welcome`.
   - Client A sends a family chat message; Client B receives `chat_message` live; verify the message is persisted as valid JSONL on disk and returned by `GET /api/chat/history`.
   - Client A joins call room `family-room` (`audio: true, video: true`); verify Home Assistant webhook POST is dispatched with `deep_link: "snowchat://join/family-room"`, `android_click_action`, `ios_url`, and `caller_name`.
@@ -32,9 +32,9 @@ Add a full end-to-end integration test exercising the real server + chat persist
   - Simulate a VPN handoff: Client B sends `signal_offer` with `ice_restart: true` -> Client A receives `ice_restart: true` and replies `signal_answer`.
   - Client A toggles camera off (`media_state`) -> Client B receives `peer_media_state`.
   - Client A leaves (`room_leave`) -> Client B receives `peer_left`; Client B disconnects -> `GET /api/rooms` returns empty list `[]`.
-- [ ] Run the entire backend test suite (`cd web-server && uv run pytest -v`) and fix any failures.
-- [ ] Run the entire frontend unit test suite (`cd expo && npm test`) and fix any failures.
-- [ ] Audit the codebase for strict compliance with all brief and coding guidelines:
+- [x] Run the entire backend test suite (`cd web-server && uv run pytest -v`) and fix any failures.
+- [x] Run the entire frontend unit test suite (`cd expo && npm test`) and fix any failures.
+- [x] Audit the codebase for strict compliance with all brief and coding guidelines:
   - Zero STUN/TURN or cloud chat/push dependencies (`stun:`, `turn:`, `fcm`, `apns`, `sentryUrl` non-null).
   - Server stays lightweight (~150-250 LOC core server logic, no DB/RabbitMQ/SFU).
   - No `StyleSheet` usage in `expo/src/`.
@@ -44,14 +44,14 @@ Add a full end-to-end integration test exercising the real server + chat persist
   - No `pathlib` `/` operator in Python source files.
   - No bash `${VAR:-default}` parameter expansion defaults in `docker/` or `script/`.
   - Every file in `web-server/` and `expo/src/` is under ~400 lines.
-- [ ] Verify `README.md` and `design/agent.md` accurately reflect all final file paths, ports (`10073`/`10074`/`10075`), environment variables, and test commands; update if anything drifted.
+- [x] Verify `README.md` and `design/agent.md` accurately reflect all final file paths, ports (`10073`/`10074`/`10075`), environment variables, and test commands; update if anything drifted.
 
 ## Verification Steps
-- [ ] Run backend tests: `cd web-server && uv run pytest -v` (all tests pass).
-- [ ] Run frontend tests: `cd expo && npm test` (all tests pass).
-- [ ] Run shell script syntax checks: `bash -n docker/nginx.sh docker/snowchat-server.sh script/dev-first-setup.sh script/dev-run-server.sh`.
-- [ ] Run an automated Python audit script checking: no STUN/TURN URLs, no `StyleSheet` in `expo/src/`, no ending semicolons in `expo/src/**/*.js`, no `${VAR:-...}` in `docker/`/`script/`, valid JSON in `expo/*.json` and `.prettierrc`, and `web-server/bin/server.py` line count.
-- [ ] Confirm `airef/snow/` has zero modifications.
+- [x] Run backend tests: `cd web-server && uv run pytest -v` (all tests pass).
+- [x] Run frontend tests: `cd expo && npm test` (all tests pass).
+- [x] Run shell script syntax checks: `bash -n docker/nginx.sh docker/snowchat-server.sh script/dev-first-setup.sh script/dev-run-server.sh`.
+- [x] Run an automated Python audit script checking: no STUN/TURN URLs, no `StyleSheet` in `expo/src/`, no ending semicolons in `expo/src/**/*.js`, no `${VAR:-...}` in `docker/`/`script/`, valid JSON in `expo/*.json` and `.prettierrc`, and `web-server/bin/server.py` line count.
+- [x] Confirm `airef/snow/` has zero modifications.
 
 ## Acceptance Criteria
 - All backend, frontend, and end-to-end integration tests pass cleanly.

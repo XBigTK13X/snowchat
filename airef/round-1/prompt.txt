@@ -5,5 +5,5 @@ Read and execute airef/round-1/prompt/04-expo-app-skeleton-and-native-config.md 
 Read and execute airef/round-1/prompt/05-expo-ws-client-and-deep-link-routing.md [High] (build WS client, contexts, and deep links)
 Read and execute airef/round-1/prompt/06-expo-webrtc-mesh-and-ice-restart.md [High] (implement P2P WebRTC mesh and ICE restart)
 Read and execute airef/round-1/prompt/07-expo-chat-and-call-ui-screens.md [High] (build SnowUI chat, rooms, call, and sign-in pages)
--> Read and execute airef/round-1/prompt/08-docker-nginx-and-release-scripts.md [Low] (add Docker, nginx, supervisord, and dev scripts)
-Read and execute airef/round-1/prompt/09-end-to-end-verification-and-polish.md [High] (run full integration tests and compliance audit)
+Read and execute airef/round-1/prompt/08-docker-nginx-and-release-scripts.md [Low] (add Docker, nginx, supervisord, and dev scripts)
+-> Read and execute airef/round-1/prompt/09-end-to-end-verification-and-polish.md [High] (run full integration tests and compliance audit)
