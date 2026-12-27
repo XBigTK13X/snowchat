@@ -4,6 +4,7 @@ import pkg from '../../package.json'
 import { config } from '../settings'
 import { AppContextProvider, useAppContext } from '../app-context'
 import { ChatContextProvider } from '../chat-context'
+import { CallContextProvider } from '../call-context'
 import { routes } from '../routes'
 import { pages } from '../pages'
 import AuthPageLoader from './auth/auth-page-loader'
@@ -55,7 +56,9 @@ export default function PageLoader() {
         <SnowApp DEBUG_SNOW={config.debugSnowui} snowStyle={appStyle} routePaths={routes} routePages={pages} initialRoutePath={routes.signIn} fullscreen={false}>
             <AppContextProvider>
                 <ChatContextProvider>
-                    <PageWrapper />
+                    <CallContextProvider>
+                        <PageWrapper />
+                    </CallContextProvider>
                 </ChatContextProvider>
             </AppContextProvider>
         </SnowApp>

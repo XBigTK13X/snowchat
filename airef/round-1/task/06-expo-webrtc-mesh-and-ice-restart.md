@@ -44,11 +44,11 @@ Implement the peer-to-peer WebRTC media and signaling engine (`peer-mesh.js`, pl
   - Clean up local media tracks and peer connections on `leaveRoom()` and unmount.
 
 ## Implementation Steps
-- [ ] Create `expo/src/webrtc/media-adapter.native.js` and `expo/src/webrtc/media-adapter.web.js` exposing identical exports (`getWebRtcRuntime`, `acquireLocalStream`, `switchLocalCamera`, `stopLocalStream`, `VideoStreamView`).
-- [ ] Create `expo/src/webrtc/peer-mesh.js` exporting `PeerMeshManager` with `iceServers: []`, Perfect Negotiation offer/answer/ICE candidate queuing, `addPeer(peerInfo, shouldInitiateOffer)`, `removePeer(peerId)`, `handleSignal(message)`, `triggerIceRestart(peerId)`, `setLocalTrackEnabled(kind, enabled)`, and `destroy()`.
-- [ ] Create `expo/src/call-context.js` exporting `CallContextProvider` and `useCallContext`, subscribing to WebSocket room/signaling events (`room_joined`, `peer_joined`, `peer_left`, `signal_offer`, `signal_answer`, `signal_ice`, `peer_media_state`, `welcome` reconnect recovery) and coordinating `PeerMeshManager`.
-- [ ] Update `expo/src/index.js` and `expo/src/page/page-loader.js` to export and wrap `CallContextProvider` inside `ChatContextProvider`.
-- [ ] Create `expo/src/__tests__/peer-mesh.test.mjs` with a lightweight mock `RTCPeerConnection` testing:
+- [x] Create `expo/src/webrtc/media-adapter.native.js` and `expo/src/webrtc/media-adapter.web.js` exposing identical exports (`getWebRtcRuntime`, `acquireLocalStream`, `switchLocalCamera`, `stopLocalStream`, `VideoStreamView`).
+- [x] Create `expo/src/webrtc/peer-mesh.js` exporting `PeerMeshManager` with `iceServers: []`, Perfect Negotiation offer/answer/ICE candidate queuing, `addPeer(peerInfo, shouldInitiateOffer)`, `removePeer(peerId)`, `handleSignal(message)`, `triggerIceRestart(peerId)`, `setLocalTrackEnabled(kind, enabled)`, and `destroy()`.
+- [x] Create `expo/src/call-context.js` exporting `CallContextProvider` and `useCallContext`, subscribing to WebSocket room/signaling events (`room_joined`, `peer_joined`, `peer_left`, `signal_offer`, `signal_answer`, `signal_ice`, `peer_media_state`, `welcome` reconnect recovery) and coordinating `PeerMeshManager`.
+- [x] Update `expo/src/index.js` and `expo/src/page/page-loader.js` to export and wrap `CallContextProvider` inside `ChatContextProvider`.
+- [x] Create `expo/src/__tests__/peer-mesh.test.mjs` with a lightweight mock `RTCPeerConnection` testing:
   - Every `RTCPeerConnection` is constructed with `{ iceServers: [] }` (no STUN/TURN).
   - 3-peer mesh setup: offers, answers, and ICE candidates are relayed cleanly between all peer pairs.
   - Early ICE candidates received before `remoteDescription` are queued and applied once the remote description is set.
@@ -58,9 +58,9 @@ Implement the peer-to-peer WebRTC media and signaling engine (`peer-mesh.js`, pl
   - `removePeer` and `destroy` close all connections and cancel all timers without leaking handles.
 
 ## Verification Steps
-- [ ] Run all Expo unit tests: `cd expo && npm test` and verify `peer-mesh.test.mjs` and all prior tests pass with zero open handles/hanging timers.
-- [ ] Verify zero STUN/TURN URLs exist anywhere in `expo/src/`: `grep -rn "stun:\|turn:" expo/src/ && exit 1 || echo "No STUN/TURN OK"`.
-- [ ] Verify all created/updated files under `expo/src/` follow user coding rules (no comments, no ending semicolons, no `StyleSheet`, no single-character variable names).
+- [x] Run all Expo unit tests: `cd expo && npm test` and verify `peer-mesh.test.mjs` and all prior tests pass with zero open handles/hanging timers.
+- [x] Verify zero STUN/TURN URLs exist anywhere in `expo/src/`: `grep -rn "stun:\|turn:" expo/src/ && exit 1 || echo "No STUN/TURN OK"`.
+- [x] Verify all created/updated files under `expo/src/` follow user coding rules (no comments, no ending semicolons, no `StyleSheet`, no single-character variable names).
 
 ## Acceptance Criteria
 - Peer-to-peer WebRTC mesh supports multi-participant LAN/VPN audio/video sessions with zero STUN/TURN config, resilient automatic ICE restart on `disconnected`/`failed`, platform-safe native/web adapters, and passing unit tests.
