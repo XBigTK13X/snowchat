@@ -14,7 +14,7 @@ Append and flush each record under a lock before broadcasting. Trim text, reject
 
 ## HTTP
 
-The backend listens on port `10073`; nginx listens on `10074` and proxies `/api` and `/ws` to it. Supervisord listens on `10075`.
+The backend listens on port `11063`; nginx listens on `11064` and proxies `/api` and `/ws` to it. Supervisord listens on `11065`.
 
 - `GET /api/health` returns `{"status":"ok","version":"0.1.0","room_count":0,"participant_count":0}` with live counts.
 - `GET /api/chat/history?limit=100` returns `{"messages":[...]}` containing message records. `limit` is optional and clamped as above.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { httpToWsUrl, sanitizeRoomId, formatMessageTime } from '../util.js'
 
 test('converts HTTP and HTTPS URLs while preserving paths', () => {
-    assert.equal(httpToWsUrl('http://localhost:10073/ws'), 'ws://localhost:10073/ws')
+    assert.equal(httpToWsUrl('http://localhost:11063/ws'), 'ws://localhost:11063/ws')
     assert.equal(httpToWsUrl('https://example.com/ws?room=1'), 'wss://example.com/ws?room=1')
     assert.throws(() => httpToWsUrl('ftp://example.com'))
 })

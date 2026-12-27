@@ -5,7 +5,7 @@ class Config:
     def __init__(self):
         self.server_version = '0.1.0'
         self.host = '0.0.0.0'
-        self.port = 10073
+        self.port = 11063
         self.app_data_dir = '.snowchat'
         self.chat_log_path = ''
         self.history_limit = 100

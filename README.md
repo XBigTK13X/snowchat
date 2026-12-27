@@ -37,4 +37,4 @@ Export the Expo web bundle to `expo/dist` before building the image:
 docker build -t snowchat .
 ```
 
-The image runs FastAPI on `10073`, nginx on `10074` for the web frontend and `/api` and `/ws` proxy, and supervisord on `10075`. Persist `/app/.snowchat` with a volume. Browser camera and microphone capture require HTTPS or localhost. See the [architecture and environment variables](design/agent.md), [protocol](design/protocol.md), and [Home Assistant setup](design/home-assistant.md).
+The image runs FastAPI on `11063`, nginx on `11064` for the web frontend and `/api` and `/ws` proxy, and supervisord on `11065`. Persist `/app/.snowchat` with a volume. Browser camera and microphone capture require HTTPS or localhost. See the [architecture and environment variables](design/agent.md), [protocol](design/protocol.md), and [Home Assistant setup](design/home-assistant.md).

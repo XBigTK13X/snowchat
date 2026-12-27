@@ -28,10 +28,14 @@ function PageWrapper() {
     const { CurrentPage, currentRoute, navPush } = Snow.useSnowContext()
     const { webApiUrl, displayName, clientOptions, pendingDeepLink, setPendingDeepLink } = useAppContext()
 
+    const navPushRef = React.useRef(navPush)
+    navPushRef.current = navPush
     const dispatchedLink = React.useRef(null)
+    const routePath = currentRoute.routePath
+    const routeParams = currentRoute.routeParams
 
     React.useEffect(() => {
-        if (!currentRoute.routePath || !webApiUrl || !displayName || !pendingDeepLink) return
+        if (!routePath || !webApiUrl || !displayName || !pendingDeepLink) return
 
         const params = {
             roomId: pendingDeepLink.roomId,
@@ -39,17 +43,17 @@ function PageWrapper() {
             initialVideo: pendingDeepLink.initialVideo ?? clientOptions.defaultVideo,
             initialAudio: pendingDeepLink.initialAudio ?? clientOptions.defaultAudio
         }
-        const arrived = currentRoute.routePath === routes.call &&
-            Object.entries(params).every(([key, value]) => currentRoute.routeParams?.[key] === value)
+        const arrived = routePath === routes.call &&
+            Object.entries(params).every(([key, value]) => routeParams?.[key] === value)
 
         if (arrived) {
             dispatchedLink.current = null
             setPendingDeepLink(current => current === pendingDeepLink ? null : current)
         } else if (dispatchedLink.current !== pendingDeepLink) {
             dispatchedLink.current = pendingDeepLink
-            navPush({ path: routes.call, params, func: false })
+            navPushRef.current({ path: routes.call, params, func: false })
         }
-    }, [currentRoute, webApiUrl, displayName, pendingDeepLink, clientOptions, navPush, setPendingDeepLink])
+    }, [routePath, routeParams, webApiUrl, displayName, pendingDeepLink, clientOptions, setPendingDeepLink])
 
     if (!CurrentPage) return null
     if (currentRoute.routePath === routes.signIn || currentRoute.routePath === '/') {

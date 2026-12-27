@@ -23,10 +23,20 @@ export default function SignInPage() {
     const [error, setError] = React.useState('')
     const [saving, setSaving] = React.useState(false)
     const authenticated = Boolean(webApiUrl && displayName)
+    const navPushRef = React.useRef(navPush)
+    navPushRef.current = navPush
+    const navigatedRef = React.useRef(false)
 
     React.useEffect(() => {
-        if (authenticated && !pendingDeepLink) navPush({ path: routes.chat, func: false })
-    }, [authenticated, pendingDeepLink, navPush])
+        if (!authenticated) {
+            navigatedRef.current = false
+            return
+        }
+        if (!pendingDeepLink && !navigatedRef.current) {
+            navigatedRef.current = true
+            navPushRef.current({ path: routes.chat, func: false })
+        }
+    }, [authenticated, pendingDeepLink])
 
     const connect = async () => {
         if (saving) return

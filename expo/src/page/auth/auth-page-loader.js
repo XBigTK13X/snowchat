@@ -30,10 +30,20 @@ export default function AuthPageLoader() {
     const authenticated = Boolean(webApiUrl && displayName)
     const activeRoom = rooms.find(room => room.participant_count > 0)
     const showBanner = activeRoom && currentRoute.routePath !== routes.call
+    const navPushRef = React.useRef(navPush)
+    navPushRef.current = navPush
+    const redirectedRef = React.useRef(false)
 
     React.useEffect(() => {
-        if (!authenticated) navPush({ path: routes.signIn, func: false })
-    }, [authenticated, navPush])
+        if (authenticated) {
+            redirectedRef.current = false
+            return
+        }
+        if (!redirectedRef.current) {
+            redirectedRef.current = true
+            navPushRef.current({ path: routes.signIn, func: false })
+        }
+    }, [authenticated])
 
     const disconnect = async () => {
         if (signingOut) return
