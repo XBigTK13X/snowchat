@@ -28,21 +28,28 @@ function PageWrapper() {
     const { CurrentPage, currentRoute, navPush } = Snow.useSnowContext()
     const { webApiUrl, displayName, clientOptions, pendingDeepLink, setPendingDeepLink } = useAppContext()
 
+    const dispatchedLink = React.useRef(null)
+
     React.useEffect(() => {
         if (!currentRoute.routePath || !webApiUrl || !displayName || !pendingDeepLink) return
 
-        navPush({
-            path: routes.call,
-            params: {
-                roomId: pendingDeepLink.roomId,
-                autoJoin: true,
-                initialVideo: pendingDeepLink.initialVideo ?? clientOptions.defaultVideo,
-                initialAudio: pendingDeepLink.initialAudio ?? clientOptions.defaultAudio
-            },
-            func: false
-        })
-        setPendingDeepLink(current => current === pendingDeepLink ? null : current)
-    }, [currentRoute.routePath, webApiUrl, displayName, pendingDeepLink, clientOptions, navPush, setPendingDeepLink])
+        const params = {
+            roomId: pendingDeepLink.roomId,
+            autoJoin: true,
+            initialVideo: pendingDeepLink.initialVideo ?? clientOptions.defaultVideo,
+            initialAudio: pendingDeepLink.initialAudio ?? clientOptions.defaultAudio
+        }
+        const arrived = currentRoute.routePath === routes.call &&
+            Object.entries(params).every(([key, value]) => currentRoute.routeParams?.[key] === value)
+
+        if (arrived) {
+            dispatchedLink.current = null
+            setPendingDeepLink(current => current === pendingDeepLink ? null : current)
+        } else if (dispatchedLink.current !== pendingDeepLink) {
+            dispatchedLink.current = pendingDeepLink
+            navPush({ path: routes.call, params, func: false })
+        }
+    }, [currentRoute, webApiUrl, displayName, pendingDeepLink, clientOptions, navPush, setPendingDeepLink])
 
     if (!CurrentPage) return null
     if (currentRoute.routePath === routes.signIn || currentRoute.routePath === '/') {

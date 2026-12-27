@@ -36,11 +36,11 @@ def test_first_room_member_posts_exact_payload_once(webhook, monkeypatch, token)
         with connected(client, 'Alex') as caller, connected(client, 'Sam') as receiver:
             assert join(caller)['peers'] == []
             for socket in (caller, receiver):
-                assert_update(socket, room_info('family', 1))
+                assert_update(socket, room_info('family', 'Alex'))
             assert join(receiver)['type'] == 'room_joined'
             assert caller.receive_json()['type'] == 'peer_joined'
             for socket in (caller, receiver):
-                assert_update(socket, room_info('family', 2))
+                assert_update(socket, room_info('family', 'Alex', 'Sam'))
 
     webhook.assert_awaited_once_with(
         WEBHOOK_URL,
@@ -66,7 +66,7 @@ def test_cooldown_is_per_room_and_expires(webhook, monkeypatch):
         for room_id, now in (('family', 100), ('family', 101), ('friends', 101), ('family', 130)):
             clock.return_value = now
             assert join(caller, room_id)['type'] == 'room_joined'
-            assert_update(caller, room_info(room_id, 1))
+            assert_update(caller, room_info(room_id, 'Alex'))
             caller.send_json({'type': 'room_leave', 'room_id': room_id})
             assert_update(caller)
     payloads = [call.kwargs['json'] for call in webhook.await_args_list]
@@ -81,7 +81,7 @@ def test_notification_can_be_disabled(webhook, monkeypatch, notify, url):
     monkeypatch.setattr(config, 'ha_webhook_url', url)
     with TestClient(server.app) as client, connected(client, 'Alex') as caller:
         assert join(caller, notify=notify)['type'] == 'room_joined'
-        assert_update(caller, room_info('family', 1))
+        assert_update(caller, room_info('family', 'Alex'))
     webhook.assert_not_awaited()
 
 
@@ -95,7 +95,7 @@ def test_webhook_failure_does_not_break_room_join(webhook, caplog, failure):
         expected_log = 'Home Assistant call webhook returned HTTP 503'
     with TestClient(server.app) as client, connected(client, 'Alex') as caller:
         assert join(caller)['type'] == 'room_joined'
-        assert_update(caller, room_info('family', 1))
+        assert_update(caller, room_info('family', 'Alex'))
         caller.send_json({'type': 'ping'})
         assert caller.receive_json() == {'type': 'pong'}
     webhook.assert_awaited_once()
@@ -116,7 +116,7 @@ def test_slow_webhook_does_not_block_signaling(webhook):
         try:
             assert join(caller)['type'] == 'room_joined'
             assert started.wait(timeout=2)
-            assert_update(caller, room_info('family', 1))
+            assert_update(caller, room_info('family', 'Alex'))
             caller.send_json({'type': 'ping'})
             assert caller.receive_json() == {'type': 'pong'}
         finally:

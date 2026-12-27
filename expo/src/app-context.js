@@ -133,6 +133,12 @@ export function AppContextProvider({ children }) {
         setIdentity({ webApiUrl: origin, displayName: name })
     }
 
+    const signOut = async () => {
+        await Snow.saveData(storageKey.displayName, null)
+        setIdentity({ webApiUrl, displayName: '' })
+        setPendingDeepLink(null)
+    }
+
     const setClientOptions = async options => {
         const updated = normalizeClientOptions({ ...clientOptions, ...options })
         await Snow.saveData(storageKey.clientOptions, JSON.stringify(updated))
@@ -148,6 +154,7 @@ export function AppContextProvider({ children }) {
         pendingDeepLink,
         setPendingDeepLink,
         completeSignIn,
+        signOut,
         wsClient,
         connectionStatus
     }

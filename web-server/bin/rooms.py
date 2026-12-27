@@ -82,7 +82,11 @@ class ConnectionHub:
 
     def room_summaries(self):
         return [
-            {'room_id': room_id, 'participant_count': len(members)}
+            {
+                'room_id': room_id,
+                'participant_count': len(members),
+                'participant_names': [member.display_name for member in members.values()],
+            }
             for room_id, members in self.rooms.items()
         ]
 

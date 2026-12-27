@@ -38,8 +38,8 @@ def peer_info(name, media=MEDIA):
     return {'peer_id': name, 'display_name': name, 'media': media}
 
 
-def room_info(room_id, count):
-    return {'room_id': room_id, 'participant_count': count}
+def room_info(room_id, *names):
+    return {'room_id': room_id, 'participant_count': len(names), 'participant_names': list(names)}
 
 
 def assert_update(socket, *rooms):
@@ -60,13 +60,13 @@ def test_three_peer_join_and_disconnect(client):
     with connected(client, 'Alex', []) as first, connected(client, 'Observer') as observer:
         assert join(first, ' family ') == {'type': 'room_joined', 'room_id': 'family', 'peers': []}
         for socket in (first, observer):
-            assert_update(socket, room_info('family', 1))
+            assert_update(socket, room_info('family', 'Alex'))
 
-        with connected(client, 'Sam', [room_info('family', 1)]) as second:
+        with connected(client, 'Sam', [room_info('family', 'Alex')]) as second:
             assert join(second) == {'type': 'room_joined', 'room_id': 'family', 'peers': [peer_info('Alex')]}
             assert first.receive_json() == {'type': 'peer_joined', 'room_id': 'family', 'peer': peer_info('Sam')}
             for socket in (first, second, observer):
-                assert_update(socket, room_info('family', 2))
+                assert_update(socket, room_info('family', 'Alex', 'Sam'))
 
             with connected(client, 'Pat') as third:
                 assert join(third) == {
@@ -77,9 +77,9 @@ def test_three_peer_join_and_disconnect(client):
                         'type': 'peer_joined', 'room_id': 'family', 'peer': peer_info('Pat'),
                     }
                 for socket in (first, second, third, observer):
-                    assert_update(socket, room_info('family', 3))
+                    assert_update(socket, room_info('family', 'Alex', 'Sam', 'Pat'))
 
-                assert client.get('/api/rooms').json() == {'rooms': [room_info('family', 3)]}
+                assert client.get('/api/rooms').json() == {'rooms': [room_info('family', 'Alex', 'Sam', 'Pat')]}
                 health = client.get('/api/health').json()
                 assert health['room_count'] == 1
                 assert health['participant_count'] == 4
@@ -87,12 +87,12 @@ def test_three_peer_join_and_disconnect(client):
                 for socket in (first, second):
                     assert_peer_left(socket, 'Pat')
                 for socket in (first, second, observer):
-                    assert_update(socket, room_info('family', 2))
+                    assert_update(socket, room_info('family', 'Alex', 'Sam'))
 
             second.send_json({'type': 'room_leave', 'room_id': 'family'})
             assert_peer_left(first, 'Sam')
             for socket in (first, second, observer):
-                assert_update(socket, room_info('family', 1))
+                assert_update(socket, room_info('family', 'Alex'))
 
         first.send_json({'type': 'room_leave', 'room_id': 'family'})
         for socket in (first, observer):
@@ -105,11 +105,11 @@ def test_targeted_signaling_and_media_state(client):
     with connected(client, 'Alex') as first, connected(client, 'Sam') as second, connected(client, 'Pat') as observer:
         assert join(first)['peers'] == []
         for socket in (first, second, observer):
-            assert_update(socket, room_info('family', 1))
+            assert_update(socket, room_info('family', 'Alex'))
         assert join(second)['peers'] == [peer_info('Alex')]
         assert first.receive_json()['type'] == 'peer_joined'
         for socket in (first, second, observer):
-            assert_update(socket, room_info('family', 2))
+            assert_update(socket, room_info('family', 'Alex', 'Sam'))
 
         for sender, receiver, sender_id, target_id, signal in (
             (first, second, 'Alex', 'Sam', {
@@ -140,7 +140,7 @@ def test_targeted_signaling_and_media_state(client):
         for socket in (first, second):
             assert socket.receive_json() == {'type': 'peer_joined', 'room_id': 'family', 'peer': peer_info('Pat')}
         for socket in (first, second, observer):
-            assert_update(socket, room_info('family', 3))
+            assert_update(socket, room_info('family', 'Alex', 'Sam', 'Pat'))
 
 
 def test_invalid_signaling_and_room_switch(client):
@@ -152,10 +152,10 @@ def test_invalid_signaling_and_room_switch(client):
     with connected(client, 'Alex') as first, connected(client, 'Sam') as second:
         assert join(first)['type'] == 'room_joined'
         for socket in (first, second):
-            assert_update(socket, room_info('family', 1))
+            assert_update(socket, room_info('family', 'Alex'))
         assert join(second, 'friends')['type'] == 'room_joined'
         for socket in (first, second):
-            assert_update(socket, room_info('family', 1), room_info('friends', 1))
+            assert_update(socket, room_info('family', 'Alex'), room_info('friends', 'Sam'))
 
         for room_id in ('family', 'friends', '../family'):
             first.send_json({'type': 'signal_ice', 'room_id': room_id, 'target_peer_id': 'Sam', 'candidate': None})
@@ -170,11 +170,11 @@ def test_invalid_signaling_and_room_switch(client):
         assert join(second)['peers'] == [peer_info('Alex')]
         assert first.receive_json() == {'type': 'peer_joined', 'room_id': 'family', 'peer': peer_info('Sam')}
         for socket in (first, second):
-            assert_update(socket, room_info('family', 2))
+            assert_update(socket, room_info('family', 'Alex', 'Sam'))
 
         assert join(second, 'friends')['peers'] == []
         assert_peer_left(first, 'Sam')
         for socket in (first, second):
-            assert_update(socket, room_info('family', 1), room_info('friends', 1))
+            assert_update(socket, room_info('family', 'Alex'), room_info('friends', 'Sam'))
         second.close(1006)
-        assert_update(first, room_info('family', 1))
+        assert_update(first, room_info('family', 'Alex'))

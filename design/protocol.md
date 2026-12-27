@@ -18,7 +18,7 @@ The backend listens on port `10073`; nginx listens on `10074` and proxies `/api`
 
 - `GET /api/health` returns `{"status":"ok","version":"0.1.0","room_count":0,"participant_count":0}` with live counts.
 - `GET /api/chat/history?limit=100` returns `{"messages":[...]}` containing message records. `limit` is optional and clamped as above.
-- `GET /api/rooms` returns `{"rooms":[...]}` with active room summaries. A summary is `{"room_id":"family","participant_count":2}`. Empty rooms are omitted.
+- `GET /api/rooms` returns `{"rooms":[...]}` with active room summaries. A summary is `{"room_id":"family","participant_count":2}`. Summaries may also include a `participant_names` array with the display name of each participant. Empty rooms are omitted.
 
 ## WebSocket
 
