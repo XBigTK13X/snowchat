@@ -49,5 +49,5 @@ export function VideoStreamView({ stream, trackId, muted = false, style, objectF
         }
     }, [stream, trackId])
 
-    return <video {...props} ref={ref} autoPlay playsInline muted={muted} style={{ objectFit, transform: mirror ? 'scaleX(-1)' : undefined, ...style }} />
+    return <video {...props} ref={ref} autoPlay playsInline muted={muted} style={{ display: 'block', objectFit, pointerEvents: 'none', transform: mirror ? 'scaleX(-1)' : undefined, ...style }} />
 }

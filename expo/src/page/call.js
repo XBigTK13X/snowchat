@@ -4,19 +4,39 @@ import { useAppContext } from '../app-context'
 import { useChatContext } from '../chat-context'
 import { useCallContext } from '../call-context'
 import CallControls from '../comp/call-controls'
+import { computeCallGridLayout } from '../comp/call-grid-layout'
 import CallTile from '../comp/call-tile'
 import { screenStyle } from '../comp/screen-style'
+import { VideoStreamView } from '../webrtc/media-adapter'
 
-const { React, ScrollView, Snow, Text, View, useWindowDimensions } = Common
+const { React, ScrollView, Snow, Text, View, isWeb, useWindowDimensions } = Common
+
+const gridGap = 8
 
 const styles = {
-    container: { flex: 1, minHeight: 0 },
-    body: { flex: 1, minHeight: 0, gap: 8 },
+    container: { flex: 1, minHeight: 0, width: '100%' },
+    fullscreenHost: { flex: 1, minHeight: 0, width: '100%', backgroundColor: '#000000' },
+    fullscreenTile: { flex: 1, width: '100%', height: '100%' },
+    hiddenAudioHost: { position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' },
+    hiddenAudio: { width: 1, height: 1 },
+    body: { flex: 1, minHeight: 0, gap: 6 },
+    gridHost: { flex: 1, minHeight: 0, width: '100%' },
     scroll: { flex: 1 },
-    grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
-    single: { width: '100%', maxWidth: 480 },
-    twoColumns: { width: '48%' },
-    threeColumns: { width: '32%' }
+    scrollContent: { flexGrow: 1, justifyContent: 'center' },
+    grid: {
+        flex: 1,
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'center',
+        alignContent: 'center',
+        gap: gridGap
+    },
+    gridScrollable: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'center',
+        gap: gridGap
+    }
 }
 
 function KeepCallAwake() {
@@ -30,22 +50,126 @@ export default function CallPage() {
     const {
         inCall, callStatus, callError, localStream, localVideoTrackId,
         localMirrored, cameras, activeCameraId, remotePeers, audioEnabled, videoEnabled,
-        toggleAudio, toggleVideo, flipCamera, selectCamera
+        fullscreenTileId, isFullscreen,
+        toggleAudio, toggleVideo, flipCamera, selectCamera, toggleFullscreenTile, exitFullscreen
     } = useCallContext()
-    const { width: windowWidth } = useWindowDimensions()
-    const [paneWidth, setPaneWidth] = React.useState(windowWidth)
+    const { addBackListener, removeBackListener } = Snow.useInputContext()
+    const { width: windowWidth, height: windowHeight } = useWindowDimensions()
+    const [gridSize, setGridSize] = React.useState({ width: 0, height: 0 })
 
-    const availableWidth = paneWidth || windowWidth
-    const tileStyle = remotePeers.length > 1 && availableWidth >= 760
-        ? styles.threeColumns
-        : remotePeers.length > 0 && availableWidth >= 390 ? styles.twoColumns : styles.single
+    React.useEffect(() => {
+        if (!isFullscreen) return undefined
+        const backKey = addBackListener(() => {
+            exitFullscreen()
+            return true
+        })
+        return () => removeBackListener(backKey)
+    }, [isFullscreen, addBackListener, removeBackListener, exitFullscreen])
+
+    React.useEffect(() => {
+        if (!isWeb || !isFullscreen || typeof globalThis.addEventListener !== 'function') return undefined
+        const onKeyDown = event => {
+            if (event.key === 'Escape') exitFullscreen()
+        }
+        globalThis.addEventListener('keydown', onKeyDown)
+        return () => globalThis.removeEventListener('keydown', onKeyDown)
+    }, [isFullscreen, exitFullscreen])
+
+    const handleGridLayout = React.useCallback(({ nativeEvent }) => {
+        const nextWidth = Math.floor(nativeEvent.layout.width)
+        const nextHeight = Math.floor(nativeEvent.layout.height)
+        setGridSize(current => (
+            current.width === nextWidth && current.height === nextHeight
+                ? current
+                : { width: nextWidth, height: nextHeight }
+        ))
+    }, [])
+
+    const tiles = [
+        {
+            id: 'local',
+            local: true,
+            displayName,
+            stream: localStream,
+            trackId: localVideoTrackId,
+            mirrored: localMirrored,
+            audio: audioEnabled,
+            video: videoEnabled
+        },
+        ...remotePeers.map(peer => ({
+            ...peer,
+            id: peer.peerId,
+            local: false
+        }))
+    ]
+
+    if (inCall && isFullscreen) {
+        const activeTile = tiles.find(tile => tile.id === fullscreenTileId)
+        const backgroundRemotePeers = isWeb
+            ? remotePeers.filter(peer => peer.peerId !== fullscreenTileId && Boolean(peer.stream))
+            : []
+
+        if (activeTile) {
+            return (
+                <Snow.View style={styles.fullscreenHost} focusKey="call-fullscreen">
+                    <KeepCallAwake />
+                    <CallTile
+                        key={activeTile.id}
+                        {...activeTile}
+                        fullscreen
+                        focusStart
+                        focusKey="fullscreen-tile"
+                        xx={0}
+                        yy={0}
+                        onPress={exitFullscreen}
+                        style={styles.fullscreenTile}
+                    />
+                    {backgroundRemotePeers.length ? (
+                        <View pointerEvents="none" style={styles.hiddenAudioHost}>
+                            {backgroundRemotePeers.map(peer => (
+                                <VideoStreamView
+                                    key={peer.peerId}
+                                    stream={peer.stream}
+                                    trackId={peer.stream?.getAudioTracks?.()[0]?.id ?? null}
+                                    muted={peer.audio === false}
+                                    style={styles.hiddenAudio}
+                                />
+                            ))}
+                        </View>
+                    ) : null}
+                </Snow.View>
+            )
+        }
+    }
+
+    const availableWidth = gridSize.width > 0 ? gridSize.width : Math.max(0, windowWidth - 16)
+    const availableHeight = gridSize.height > 0 ? gridSize.height : Math.max(240, windowHeight - 160)
+    const gridLayout = computeCallGridLayout({
+        tileCount: tiles.length,
+        width: availableWidth,
+        height: availableHeight,
+        gap: gridGap
+    })
+    const tileDimensions = { width: gridLayout.tileWidth, height: gridLayout.tileHeight }
+
+    const tileNodes = tiles.map((tile, tileIndex) => (
+        <CallTile
+            key={tile.id}
+            {...tile}
+            focusKey={tile.local ? 'tile-local' : `tile-${tile.peerId}`}
+            xx={tileIndex % gridLayout.columns}
+            yy={Math.floor(tileIndex / gridLayout.columns)}
+            onPress={() => toggleFullscreenTile(tile.id)}
+            style={tileDimensions}
+        />
+    ))
 
     const roomSummaryText = room.participant_names.length
         ? `In call: ${room.participant_names.join(', ')}`
         : null
 
     return (
-        <View style={styles.container} onLayout={({ nativeEvent }) => setPaneWidth(nativeEvent.layout.width)}>
+        <View style={styles.container}>
             <Snow.View style={screenStyle.screen} focusKey="call-page">
                 {inCall ? <KeepCallAwake /> : null}
                 {callError ? <Text style={screenStyle.error} accessibilityRole="alert">{callError}</Text> : null}
@@ -59,21 +183,19 @@ export default function CallPage() {
                         {callStatus === 'in_call' && !remotePeers.length ? (
                             <Text style={screenStyle.muted}>Waiting for others to join.</Text>
                         ) : null}
-                        <ScrollView style={styles.scroll} contentContainerStyle={styles.grid}>
-                            <CallTile
-                                local
-                                displayName={displayName}
-                                stream={localStream}
-                                trackId={localVideoTrackId}
-                                mirrored={localMirrored}
-                                audio={audioEnabled}
-                                video={videoEnabled}
-                                style={tileStyle}
-                            />
-                            {remotePeers.map(peer => (
-                                <CallTile key={peer.peerId} {...peer} style={tileStyle} />
-                            ))}
-                        </ScrollView>
+                        <View style={styles.gridHost} onLayout={handleGridLayout}>
+                            {gridLayout.scrollable ? (
+                                <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+                                    <Snow.View style={styles.gridScrollable} focusKey="call-grid">
+                                        {tileNodes}
+                                    </Snow.View>
+                                </ScrollView>
+                            ) : (
+                                <Snow.View style={styles.grid} focusKey="call-grid">
+                                    {tileNodes}
+                                </Snow.View>
+                            )}
+                        </View>
                         <CallControls
                             audio={audioEnabled}
                             video={videoEnabled}

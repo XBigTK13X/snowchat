@@ -1,7 +1,7 @@
 export const screenStyle = {
     screen: {
-        flex: 1, minHeight: 0, width: '100%', maxWidth: 1080, alignSelf: 'center',
-        paddingHorizontal: 16, paddingVertical: 14, gap: 12
+        flex: 1, minHeight: 0, width: '100%',
+        paddingHorizontal: 8, paddingVertical: 8, gap: 8
     },
     form: { width: '100%', maxWidth: 560, alignSelf: 'center', padding: 20, gap: 16 },
     panel: { backgroundColor: '#171717', borderRadius: 12, padding: 14, gap: 8 },

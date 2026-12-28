@@ -1,5 +1,6 @@
 import React from 'react'
 import { useAppContext } from './app-context.js'
+import { resolveFullscreenTileId } from './comp/call-grid-layout.js'
 import { idleCall, RoomSessionController } from './room-session.js'
 import {
     acquireLocalStream,
@@ -37,6 +38,15 @@ export function CallContextProvider({ children }) {
     const [callError, setCallError] = React.useState(null)
     const [localMirrored, setLocalMirrored] = React.useState(true)
     const [cameras, setCameras] = React.useState([])
+    const [fullscreenTileId, setFullscreenTileId] = React.useState(null)
+
+    const activeFullscreenTileId = resolveFullscreenTileId(fullscreenTileId, call.inCall, call.remotePeers)
+
+    React.useEffect(() => {
+        if (fullscreenTileId !== null && activeFullscreenTileId === null) {
+            setFullscreenTileId(null)
+        }
+    }, [fullscreenTileId, activeFullscreenTileId])
 
     const refreshCameras = React.useCallback(async () => {
         try {
@@ -101,15 +111,27 @@ export function CallContextProvider({ children }) {
         return controllerRef.current?.selectCamera(deviceId) ?? Promise.resolve(false)
     }, [])
 
+    const toggleFullscreenTile = React.useCallback(tileId => {
+        setFullscreenTileId(current => current === tileId ? null : tileId)
+    }, [])
+
+    const exitFullscreen = React.useCallback(() => {
+        setFullscreenTileId(null)
+    }, [])
+
     const value = {
         ...call,
         callError,
         localMirrored,
         cameras,
+        fullscreenTileId: activeFullscreenTileId,
+        isFullscreen: activeFullscreenTileId !== null,
         toggleAudio,
         toggleVideo,
         flipCamera,
-        selectCamera
+        selectCamera,
+        toggleFullscreenTile,
+        exitFullscreen
     }
     return <CallContext.Provider value={value}>{children}</CallContext.Provider>
 }

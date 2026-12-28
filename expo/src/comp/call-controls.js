@@ -4,8 +4,8 @@ import { screenStyle } from './screen-style'
 const { React, Snow, View } = Common
 
 const styles = {
-    wrapper: { gap: 8 },
-    controls: { justifyContent: 'center', paddingVertical: 8 },
+    wrapper: { gap: 6 },
+    controls: { justifyContent: 'center', paddingVertical: 4 },
     cameraPicker: { alignItems: 'center', gap: 6 }
 }
 

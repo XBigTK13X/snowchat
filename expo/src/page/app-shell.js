@@ -1,13 +1,14 @@
 import Common from '../common'
 import { useAppContext } from '../app-context'
+import { useCallContext } from '../call-context'
 import ChatPanel from '../comp/chat-panel'
 import { connectionLabels, screenStyle } from '../comp/screen-style'
 
 const { React, Snow, Text, View, useWindowDimensions } = Common
 
 const styles = {
-    layout: { flex: 1, minHeight: 0, backgroundColor: '#000000' },
-    header: { borderBottomWidth: 1, borderBottomColor: '#323232', padding: 10, gap: 8 },
+    layout: { flex: 1, width: '100%', minHeight: 0, backgroundColor: '#000000' },
+    header: { borderBottomWidth: 1, borderBottomColor: '#323232', paddingHorizontal: 10, paddingVertical: 6, gap: 8 },
     headerRow: { justifyContent: 'space-between' },
     statusGroup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     status: { color: '#E0F2FE', backgroundColor: '#164E63', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8 },
@@ -21,11 +22,12 @@ const styles = {
     },
     chatPanePortrait: {
         flex: 1, minHeight: 0, borderTopWidth: 1, borderTopColor: '#323232'
-    }
+    },
+    hidden: { display: 'none' }
 }
 
 export default function AppShell() {
-    const { CurrentPage } = Common.useSnowContext()
+    const { CurrentPage, SnowStyle } = Common.useSnowContext()
     const {
         displayName,
         updateDisplayName,
@@ -33,6 +35,7 @@ export default function AppShell() {
         retryDiscovery,
         connectionStatus
     } = useAppContext()
+    const { isFullscreen } = useCallContext()
     const { width, height } = useWindowDimensions()
     const [chatOpen, setChatOpen] = React.useState(false)
     const [editingName, setEditingName] = React.useState(false)
@@ -75,71 +78,75 @@ export default function AppShell() {
     if (discoveryStatus === 'searching') statusLabel = 'Finding server...'
     else if (discoveryStatus === 'not_found') statusLabel = 'No server found'
 
+    const safeAreaPadding = Number(SnowStyle?.component?.safeArea?.padding ?? 0)
+    const contentHeight = Math.max(240, height - safeAreaPadding * 2)
     const isLandscape = width >= height
 
     return (
-        <View style={styles.layout}>
-            <Snow.View style={styles.header} focusKey="header">
-                <Snow.View style={[screenStyle.row, styles.headerRow]}>
-                    <Snow.View style={screenStyle.row}>
-                        <Snow.TextButton
-                            xx={0}
-                            yy={0}
-                            title="Chat"
-                            short
-                            selected={chatOpen}
-                            onPress={() => setChatOpen(open => !open)}
-                        />
-                        <Snow.TextButton
-                            xx={1}
-                            yy={0}
-                            title={displayName}
-                            short
-                            selected={editingName}
-                            onPress={() => (editingName ? cancelEditing() : startEditing())}
-                        />
+        <View style={[styles.layout, { height: contentHeight }]}>
+            {isFullscreen ? null : (
+                <Snow.View style={styles.header} focusKey="header">
+                    <Snow.View style={[screenStyle.row, styles.headerRow]}>
+                        <Snow.View style={screenStyle.row}>
+                            <Snow.TextButton
+                                xx={0}
+                                yy={0}
+                                title="Chat"
+                                short
+                                selected={chatOpen}
+                                onPress={() => setChatOpen(open => !open)}
+                            />
+                            <Snow.TextButton
+                                xx={1}
+                                yy={0}
+                                title={displayName}
+                                short
+                                selected={editingName}
+                                onPress={() => (editingName ? cancelEditing() : startEditing())}
+                            />
+                        </Snow.View>
+                        <View style={styles.statusGroup}>
+                            {discoveryStatus === 'not_found' ? (
+                                <Snow.TextButton title="Retry" short onPress={retryDiscovery} />
+                            ) : null}
+                            <Text style={styles.status} accessibilityLiveRegion="polite">{statusLabel}</Text>
+                        </View>
                     </Snow.View>
-                    <View style={styles.statusGroup}>
-                        {discoveryStatus === 'not_found' ? (
-                            <Snow.TextButton title="Retry" short onPress={retryDiscovery} />
-                        ) : null}
-                        <Text style={styles.status} accessibilityLiveRegion="polite">{statusLabel}</Text>
-                    </View>
+                    {editingName ? (
+                        <Snow.View style={styles.nameEditor} focusKey="name-editor">
+                            <Snow.Input
+                                focusKey="display-name-input"
+                                short
+                                value={nameDraft}
+                                onValueChange={setNameDraft}
+                                onSubmit={saveName}
+                            />
+                            <Snow.TextButton
+                                focusKey="save-name"
+                                title={savingName ? 'Saving...' : 'Save Name'}
+                                short
+                                style={screenStyle.primary}
+                                disabled={savingName}
+                                onPress={() => saveName(nameDraft)}
+                            />
+                            <Snow.TextButton
+                                focusKey="cancel-name"
+                                title="Cancel"
+                                short
+                                disabled={savingName}
+                                onPress={cancelEditing}
+                            />
+                        </Snow.View>
+                    ) : null}
+                    {nameError ? <Text style={screenStyle.error} accessibilityRole="alert">{nameError}</Text> : null}
                 </Snow.View>
-                {editingName ? (
-                    <Snow.View style={styles.nameEditor} focusKey="name-editor">
-                        <Snow.Input
-                            focusKey="display-name-input"
-                            short
-                            value={nameDraft}
-                            onValueChange={setNameDraft}
-                            onSubmit={saveName}
-                        />
-                        <Snow.TextButton
-                            focusKey="save-name"
-                            title={savingName ? 'Saving...' : 'Save Name'}
-                            short
-                            style={screenStyle.primary}
-                            disabled={savingName}
-                            onPress={() => saveName(nameDraft)}
-                        />
-                        <Snow.TextButton
-                            focusKey="cancel-name"
-                            title="Cancel"
-                            short
-                            disabled={savingName}
-                            onPress={cancelEditing}
-                        />
-                    </Snow.View>
-                ) : null}
-                {nameError ? <Text style={screenStyle.error} accessibilityRole="alert">{nameError}</Text> : null}
-            </Snow.View>
+            )}
             <View style={isLandscape ? styles.workspaceLandscape : styles.workspacePortrait}>
                 <View style={styles.videoPane}>
                     <CurrentPage />
                 </View>
                 {chatOpen ? (
-                    <View style={isLandscape ? styles.chatPaneLandscape : styles.chatPanePortrait}>
+                    <View style={[isLandscape ? styles.chatPaneLandscape : styles.chatPanePortrait, isFullscreen ? styles.hidden : null]}>
                         <ChatPanel />
                     </View>
                 ) : null}
