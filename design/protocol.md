@@ -4,7 +4,7 @@ This document is the contract for the server and clients. JSON objects use UTF-8
 
 ## Identity and persistence
 
-A client supplies a non-empty, stable `peer_id` and `display_name` in `hello`. New clients assign themselves a default display name and may update it client-side via `set_display_name`. A peer ID identifies one connected device; reject a duplicate active ID instead of silently replacing another connection. The server assigns each chat message a unique `id` and its current timestamp, and takes sender identity from the connection, not from the message. Each line of `.snowchat/chat.jsonl` is one JSON object:
+A client supplies a non-empty, stable `peer_id` and `display_name` in `hello`. New clients assign themselves a default display name and may update it client-side via `set_display_name`. A peer ID identifies one connected device; if a new connection sends `hello` with an existing `peer_id`, the server replaces the previous connection cleanly, leaves the room on its behalf if needed, and closes the superseded socket. The server assigns each chat message a unique `id` and its current timestamp, and takes sender identity from the connection, not from the message. Each line of `.snowchat/chat.jsonl` is one JSON object:
 
 ```json
 {"id":"message-id","sender_id":"device-id","sender_name":"Alex","text":"Hello","timestamp":"2026-01-01T12:00:00Z"}
@@ -43,7 +43,7 @@ Connect to `/ws`, or through nginx at the same path. Send `hello` before any oth
 - Client to server `media_state`: `{"type":"media_state","media":{"audio":true,"video":false}}`.
 - Server to other room members `peer_media_state`: `{"type":"peer_media_state","peer_id":"device-id","media":{"audio":true,"video":false}}`.
 - Client to server `ping`: `{"type":"ping"}`. Server to requester `pong`: `{"type":"pong"}`.
-- Server to requester `error`: `{"type":"error","code":"invalid_message","message":"Explanation"}`. Invalid JSON, unknown types, invalid fields, duplicate IDs, and unauthorized room operations produce an error without changing state.
+- Server to requester `error`: `{"type":"error","code":"invalid_message","message":"Explanation"}`. Invalid JSON, unknown types, invalid fields, and unauthorized room operations produce an error without changing state.
 
 Joining while already in the room is idempotent and does not notify again. On leave or disconnect, remove the peer, notify remaining peers, and broadcast the updated room summary. Relay signaling only when sender and target are both in the room. Media state is advisory and reflects enabled local tracks. Reconnect with the same identity and rejoin with `notify: false`.
 

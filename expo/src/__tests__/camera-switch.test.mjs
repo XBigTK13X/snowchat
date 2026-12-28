@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { listWebCameras, selectWebCamera } from '../webrtc/camera-switch.js'
+import { videoCaptureConstraints } from '../webrtc/video-config.js'
 
 function mockStream(deviceId, facingMode) {
     let stopped = false
@@ -57,7 +58,10 @@ test('selects a specific camera by deviceId and skips no-op selection of active 
 
     const switched = await selectWebCamera(initial, 'cam-2', mediaDevices)
     assert.equal(switched.getVideoTracks()[0].getSettings().deviceId, 'cam-2')
-    assert.deepEqual(requested, [{ audio: false, video: { deviceId: { exact: 'cam-2' } } }])
+    assert.deepEqual(requested, [{
+        audio: false,
+        video: { deviceId: { exact: 'cam-2' }, ...videoCaptureConstraints }
+    }])
 })
 
 test('stops current track and retries when camera hardware is locked', async () => {

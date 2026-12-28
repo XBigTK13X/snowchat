@@ -146,11 +146,9 @@ async def chat_socket(websocket: WebSocket):
                         raise ValueError('Already connected')
                     peer_id = required_text(event, 'peer_id')
                     display_name = required_text(event, 'display_name').strip()
-                    if peer_id in hub.peers:
-                        raise ValueError('Peer ID already connected')
                     history = store.history()
                     peer = Peer(peer_id, display_name, websocket)
-                    hub.peers[peer_id] = peer
+                    await hub.register(peer)
                     await peer.send({
                         'type': 'welcome',
                         'peer_id': peer_id,

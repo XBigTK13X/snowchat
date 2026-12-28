@@ -1,4 +1,5 @@
 const heartbeatInterval = 20000
+const defaultPongTimeout = 8000
 const initialReconnectDelay = 1000
 const maxReconnectDelay = 15000
 
@@ -9,6 +10,7 @@ export class SnowChatWsClient {
     #listeners = new Map()
     #statusListeners = new Set()
     #heartbeat = null
+    #pongTimer = null
     #reconnectTimer = null
     #reconnectDelay = initialReconnectDelay
 
@@ -17,13 +19,17 @@ export class SnowChatWsClient {
         peerId,
         displayName,
         WebSocketImpl = globalThis.WebSocket,
-        timers = globalThis
+        timers = globalThis,
+        heartbeatIntervalMs = heartbeatInterval,
+        pongTimeoutMs = defaultPongTimeout
     }) {
         this.url = url
         this.peerId = peerId
         this.displayName = displayName
         this.WebSocketImpl = WebSocketImpl
         this.timers = timers
+        this.heartbeatIntervalMs = heartbeatIntervalMs
+        this.pongTimeoutMs = pongTimeoutMs
     }
 
     connect() {
@@ -133,17 +139,41 @@ export class SnowChatWsClient {
             }
 
             this.#reconnectDelay = initialReconnectDelay
-            this.#heartbeat = this.timers.setInterval(() => this.send({ type: 'ping' }), heartbeatInterval)
+            this.#heartbeat = this.timers.setInterval(() => {
+                if (this.send({ type: 'ping' })) {
+                    this.#armPongTimeout(socket)
+                }
+            }, this.heartbeatIntervalMs)
             this.#setStatus('connected')
         }
         socket.onmessage = ({ data }) => {
             if (socket === this.#socket) this.#dispatch(data)
+        }
+        socket.onerror = () => {
+            if (socket !== this.#socket) return
+            if (socket.readyState < 2) socket.close()
         }
         socket.onclose = () => {
             if (socket !== this.#socket) return
             this.#releaseSocket()
             this.#scheduleReconnect()
         }
+    }
+
+    #armPongTimeout(socket) {
+        if (this.#pongTimer !== null) return
+        this.#pongTimer = this.timers.setTimeout(() => {
+            this.#pongTimer = null
+            if (socket !== this.#socket) return
+            this.#releaseSocket()
+            this.#scheduleReconnect()
+        }, this.pongTimeoutMs)
+    }
+
+    #clearPongTimer() {
+        if (this.#pongTimer === null) return
+        this.timers.clearTimeout(this.#pongTimer)
+        this.#pongTimer = null
     }
 
     #clearReconnectTimer() {
@@ -154,6 +184,7 @@ export class SnowChatWsClient {
 
     #releaseSocket() {
         this.#welcomed = false
+        this.#clearPongTimer()
         if (this.#heartbeat !== null) {
             this.timers.clearInterval(this.#heartbeat)
             this.#heartbeat = null
@@ -165,6 +196,7 @@ export class SnowChatWsClient {
 
         socket.onopen = null
         socket.onmessage = null
+        socket.onerror = null
         socket.onclose = null
         if (socket.readyState < 2) socket.close()
     }
@@ -189,6 +221,7 @@ export class SnowChatWsClient {
         }
 
         if (!message || typeof message.type !== 'string' || !message.type) return
+        this.#clearPongTimer()
         if (message.type === 'welcome') this.#welcomed = true
 
         const listeners = new Set([

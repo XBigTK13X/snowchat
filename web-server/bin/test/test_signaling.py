@@ -167,3 +167,28 @@ def test_invalid_signaling_and_not_in_room_errors(client):
         assert_error(first)
         first.send_json({'type': 'media_state', 'media': {'audio': 1, 'video': False}})
         assert_error(first)
+
+
+def test_reconnecting_peer_replaces_stale_room_member_and_rejoins_cleanly(client):
+    with connected(client, 'Alex') as alex_old, connected(client, 'Sam') as sam:
+        assert join(alex_old) == {'type': 'room_joined', 'peers': []}
+        for socket in (alex_old, sam):
+            assert_update(socket, 'Alex')
+        assert join(sam) == {'type': 'room_joined', 'peers': [peer_info('Alex')]}
+        assert alex_old.receive_json() == {'type': 'peer_joined', 'peer': peer_info('Sam')}
+        for socket in (alex_old, sam):
+            assert_update(socket, 'Alex', 'Sam')
+
+        with connected(client, 'Alex', room_info('Sam')) as alex_new:
+            assert_peer_left(sam, 'Alex')
+            assert_update(sam, 'Sam')
+
+            assert join(alex_new, notify=False) == {'type': 'room_joined', 'peers': [peer_info('Sam')]}
+            assert sam.receive_json() == {'type': 'peer_joined', 'peer': peer_info('Alex')}
+            for socket in (alex_new, sam):
+                assert_update(socket, 'Sam', 'Alex')
+
+            alex_old.close()
+            assert client.get('/api/health').json()['call_participant_count'] == 2
+            alex_new.send_json({'type': 'ping'})
+            assert alex_new.receive_json() == {'type': 'pong'}

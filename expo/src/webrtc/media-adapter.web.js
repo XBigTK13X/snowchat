@@ -1,5 +1,6 @@
 import React from 'react'
 import { listWebCameras, selectWebCamera } from './camera-switch.js'
+import { buildVideoConstraints } from './video-config.js'
 
 export function getWebRtcRuntime() {
     const { RTCPeerConnection, RTCSessionDescription, RTCIceCandidate } = globalThis
@@ -10,7 +11,7 @@ export function getWebRtcRuntime() {
 export function acquireLocalStream({ audio, video }) {
     const mediaDevices = globalThis.navigator?.mediaDevices
     if (!mediaDevices?.getUserMedia) throw new Error('Media capture requires HTTPS or localhost')
-    return mediaDevices.getUserMedia({ audio, video })
+    return mediaDevices.getUserMedia({ audio, video: buildVideoConstraints(video) })
 }
 
 export function listVideoInputs() {

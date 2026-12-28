@@ -219,3 +219,29 @@ test('tracks welcome state, retries reconnect backoff immediately, and supports 
     client.reconnect()
     assert.equal(sockets.length, 3)
 })
+
+test('reconnects when heartbeat ping receives no pong within timeout and stays open when pong arrives', ({ mock }) => {
+    const { client, sockets } = createHarness(mock)
+    client.connect()
+    const [first] = sockets
+    first.open()
+
+    mock.timers.tick(20000)
+    assert.deepEqual(first.sent.at(-1), { type: 'ping' })
+    first.receive(JSON.stringify({ type: 'pong' }))
+    mock.timers.tick(8000)
+    assert.equal(client.getStatus(), 'connected')
+    assert.equal(sockets.length, 1)
+
+    mock.timers.tick(12000)
+    assert.deepEqual(first.sent.at(-1), { type: 'ping' })
+    mock.timers.tick(7999)
+    assert.equal(client.getStatus(), 'connected')
+    mock.timers.tick(1)
+    assert.equal(client.getStatus(), 'reconnecting')
+    assert.equal(first.readyState, 3)
+
+    mock.timers.tick(1000)
+    assert.equal(sockets.length, 2)
+    client.disconnect()
+})

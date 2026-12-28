@@ -166,15 +166,23 @@ def test_protocol_errors_and_ping(client):
         first.send_json({'type': 'hello', 'peer_id': 'alex-device', 'display_name': ' '})
         assert_error(first)
         hello(first, 'alex-device', 'Alex')
-
-        second.send_json({'type': 'hello', 'peer_id': 'alex-device', 'display_name': 'Sam'})
-        assert_error(second)
         hello(second, 'sam-device', 'Sam')
 
         first.send_json({'type': 'unknown'})
         assert_error(first)
         first.send_json({'type': 'ping'})
         assert first.receive_json() == {'type': 'pong'}
+
+
+def test_reconnecting_same_peer_id_replaces_stale_connection(client):
+    with client.websocket_connect('/ws') as first:
+        hello(first, 'alex-device', 'Alex')
+        with client.websocket_connect('/ws') as replacement:
+            hello(replacement, 'alex-device', 'Alex')
+            assert client.get('/api/health').json()['participant_count'] == 1
+            replacement.send_json({'type': 'ping'})
+            assert replacement.receive_json() == {'type': 'pong'}
+        assert client.get('/api/health').json()['participant_count'] == 0
 
 
 def test_concurrent_chat_writes(client, chat_log_path):

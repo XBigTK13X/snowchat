@@ -1,3 +1,5 @@
+import { buildVideoConstraints } from './video-config.js'
+
 function isCameraLockError(error) {
     return error?.name === 'NotReadableError' || error?.name === 'AbortError'
 }
@@ -31,7 +33,7 @@ export async function selectWebCamera(localStream, targetDeviceId, mediaDevices 
         return null
     }
 
-    const targetConstraint = { deviceId: { exact: targetDeviceId } }
+    const targetConstraint = buildVideoConstraints({ deviceId: { exact: targetDeviceId } })
     try {
         return await mediaDevices.getUserMedia({ audio: false, video: targetConstraint })
     } catch (error) {
@@ -43,8 +45,10 @@ export async function selectWebCamera(localStream, targetDeviceId, mediaDevices 
             return await mediaDevices.getUserMedia({ audio: false, video: targetConstraint })
         } catch (retryError) {
             const restoreConstraint = previousSettings.deviceId
-                ? { deviceId: { exact: previousSettings.deviceId } }
-                : previousSettings.facingMode ? { facingMode: previousSettings.facingMode } : true
+                ? buildVideoConstraints({ deviceId: { exact: previousSettings.deviceId } })
+                : previousSettings.facingMode
+                    ? buildVideoConstraints({ facingMode: previousSettings.facingMode })
+                    : buildVideoConstraints(true)
             await mediaDevices.getUserMedia({ audio: false, video: restoreConstraint }).catch(() => null)
             throw retryError
         }

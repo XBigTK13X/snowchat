@@ -7,6 +7,8 @@ from fastapi import WebSocket, WebSocketDisconnect
 
 SIGNAL_TYPES = {'signal_offer', 'signal_answer', 'signal_ice'}
 ROOM_TYPES = {'room_join', 'room_leave', 'media_state'} | SIGNAL_TYPES
+SEND_TIMEOUT_SECONDS = 5.0
+CLOSE_TIMEOUT_SECONDS = 1.0
 
 
 @dataclass
@@ -25,9 +27,17 @@ class Peer:
         async with self.send_lock:
             await self.websocket.send_json(payload)
 
+    async def close(self, code=1000, reason=''):
+        try:
+            await asyncio.wait_for(self.websocket.close(code=code, reason=reason), timeout=CLOSE_TIMEOUT_SECONDS)
+        except (WebSocketDisconnect, OSError, RuntimeError, TimeoutError):
+            pass
+
     async def deliver(self, payload):
         try:
-            await self.send(payload)
+            await asyncio.wait_for(self.send(payload), timeout=SEND_TIMEOUT_SECONDS)
+        except TimeoutError:
+            await self.close(code=1011, reason='Send timeout')
         except (WebSocketDisconnect, OSError, RuntimeError):
             pass
 
@@ -85,15 +95,31 @@ class ConnectionHub:
     async def broadcast_room(self):
         await self.broadcast({'type': 'room_update', 'room': self.room_summary()})
 
+    async def register(self, peer):
+        replaced = None
+        async with self.room_lock:
+            existing = self.peers.get(peer.peer_id)
+            if existing is not None and existing is not peer:
+                replaced = existing
+                self.peers.pop(existing.peer_id, None)
+                if existing.in_room and self.room_members.get(existing.peer_id) is existing:
+                    await self.leave(existing)
+                    await self.broadcast_room()
+            self.peers[peer.peer_id] = peer
+        if replaced is not None:
+            await replaced.close(code=4000, reason='Replaced by new connection')
+
     async def disconnect(self, peer):
         async with self.room_lock:
-            self.peers.pop(peer.peer_id, None)
-            if peer.in_room:
+            if self.peers.get(peer.peer_id) is peer:
+                self.peers.pop(peer.peer_id, None)
+            if peer.in_room and self.room_members.get(peer.peer_id) is peer:
                 await self.leave(peer)
                 await self.broadcast_room()
 
     async def leave(self, peer):
-        self.room_members.pop(peer.peer_id, None)
+        if self.room_members.get(peer.peer_id) is peer:
+            self.room_members.pop(peer.peer_id, None)
         peer.in_room = False
         peer.media = {}
         if self.room_members:

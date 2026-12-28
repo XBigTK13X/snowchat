@@ -1,3 +1,5 @@
+import { applyVideoSenderLimits } from './video-config.js'
+
 const mediaKinds = ['audio', 'video']
 const maxRestartAttempts = 5
 const connectedStates = new Set(['connected', 'completed'])
@@ -127,7 +129,6 @@ export class PeerMeshManager {
                 return
             }
 
-            if (isOffer) this.#bufferLocalCandidates(peer)
             if (collision && connection.signalingState === 'have-local-offer') {
                 await connection.setLocalDescription({ type: 'rollback' })
                 if (!this.#hasPeer(peer)) return
@@ -145,6 +146,7 @@ export class PeerMeshManager {
                 peer.started = true
                 const answer = await connection.createAnswer()
                 if (!this.#hasPeer(peer)) return
+                this.#bufferLocalCandidates(peer)
                 await this.#sendDescription(peer, answer, { type: 'signal_answer' })
             }
 
@@ -206,6 +208,12 @@ export class PeerMeshManager {
             stream.removeTrack(track)
             await replace(track, previousTrack)
             throw failure.reason
+        }
+
+        if (!this.#destroyed && track?.kind === 'video') {
+            for (const peer of this.#peers.values()) {
+                await applyVideoSenderLimits(peer.connection)
+            }
         }
     }
 
@@ -282,13 +290,19 @@ export class PeerMeshManager {
     async #continueNegotiation(peer) {
         if (!this.#hasPeer(peer)) return
         if (peer.needsOffer) await this.#makeOffer(peer)
+        if (this.#hasPeer(peer) && peer.connection.signalingState === 'stable') {
+            await applyVideoSenderLimits(peer.connection)
+        }
         this.#scheduleRetry(peer)
     }
 
     async #addCandidate(peer, candidate) {
         try {
             const { RTCIceCandidate } = this.webrtcRuntime
-            await peer.connection.addIceCandidate(candidate == null ? null : new RTCIceCandidate(candidate))
+            const normalizedCandidate = candidate == null || candidate.candidate === ''
+                ? null
+                : new RTCIceCandidate(candidate)
+            await peer.connection.addIceCandidate(normalizedCandidate)
         } catch (error) {
             if (this.#hasPeer(peer)) this.onError?.(error)
         }
@@ -297,9 +311,11 @@ export class PeerMeshManager {
     #updateIceState(peer) {
         if (!this.#hasPeer(peer)) return
         const { iceConnectionState, connectionState } = peer.connection
-        const state = !iceConnectionState || iceConnectionState === 'new'
-            ? connectionState ?? 'new'
-            : iceConnectionState
+        const state = connectionState === 'failed' || connectionState === 'closed'
+            ? connectionState
+            : (!iceConnectionState || iceConnectionState === 'new')
+                ? connectionState ?? 'new'
+                : iceConnectionState
         if (peer.info.iceState === state) return
 
         peer.info.iceState = state
@@ -321,7 +337,8 @@ export class PeerMeshManager {
 
     #scheduleRetry(peer) {
         if (!this.#hasPeer(peer) || !restartStates.has(peer.info.iceState)) return
-        if (peer.connection.signalingState !== 'stable') return
+        const { signalingState } = peer.connection
+        if (signalingState !== 'stable' && signalingState !== 'have-local-offer') return
         if (!peer.restartAttempts && peer.info.iceState === 'failed') {
             this.#restart(peer, true)
             return
@@ -352,6 +369,10 @@ export class PeerMeshManager {
         return this.#enqueue(peer, async () => {
             try {
                 if (onlyIfUnhealthy && !restartStates.has(peer.info.iceState)) return
+                if (peer.connection.signalingState === 'have-local-offer') {
+                    await peer.connection.setLocalDescription({ type: 'rollback' })
+                    if (!this.#hasPeer(peer)) return
+                }
                 if (peer.connection.signalingState !== 'stable') return
 
                 this.#clearRestartTimer(peer)

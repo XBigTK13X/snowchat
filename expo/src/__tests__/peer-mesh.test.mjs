@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { PeerMeshManager } from '../webrtc/peer-mesh.js'
+import { videoEncodingLimits } from '../webrtc/video-config.js'
 
 const roomId = 'family'
 
@@ -33,13 +34,29 @@ function createHarness() {
         }
 
         addTrack(track, stream) {
-            this.senders.push({
+            const sender = {
                 track,
                 stream,
+                parameters: { encodings: [{ active: true }], degradationPreference: null },
+                setParametersCalls: 0,
+                getParameters() {
+                    return {
+                        degradationPreference: this.parameters.degradationPreference,
+                        encodings: this.parameters.encodings.map(encoding => ({ ...encoding }))
+                    }
+                },
+                async setParameters(nextParameters) {
+                    this.setParametersCalls += 1
+                    this.parameters = {
+                        degradationPreference: nextParameters.degradationPreference ?? null,
+                        encodings: nextParameters.encodings.map(encoding => ({ ...encoding }))
+                    }
+                },
                 async replaceTrack(replacement) {
                     this.track = replacement
                 }
-            })
+            }
+            this.senders.push(sender)
         }
 
         getSenders() {
@@ -371,6 +388,37 @@ test('receive-only joins can add a camera later and replace it without another o
     assert.equal(connection.senders[0].track, replacement)
     assert.deepEqual(stream.getTracks(), [replacement])
     assert.equal(connection.offerOptions.length, 2)
+    assert.equal(connection.senders[0].parameters.encodings[0].maxBitrate, videoEncodingLimits.maxBitrate)
+    assert.equal(connection.senders[0].parameters.encodings[0].maxFramerate, videoEncodingLimits.maxFramerate)
+    assert.equal(connection.senders[0].parameters.degradationPreference, videoEncodingLimits.degradationPreference)
+    assert.deepEqual(harness.errors, [])
+    manager.destroy()
+})
+
+test('recovers from unanswered restart offers, connectionState failure, and empty ICE candidates', async () => {
+    const harness = createHarness()
+    const videoTrack = { kind: 'video', enabled: true }
+    const stream = { getTracks: () => [videoTrack] }
+    const manager = harness.addManager('local', stream)
+    await manager.addPeer(peerInfo('remote'), true)
+    const [connection] = harness.connections
+
+    await incomingAnswer(manager)
+    assert.equal(connection.senders[0].parameters.encodings[0].maxBitrate, videoEncodingLimits.maxBitrate)
+
+    await manager.handleSignal(inbound('remote', 'signal_ice', { candidate: { candidate: '', sdpMid: null, sdpMLineIndex: null } }))
+    assert.equal(connection.candidates.at(-1), null)
+
+    connection.setIceState('connected')
+    connection.connectionState = 'failed'
+    connection.onconnectionstatechange()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(connection.restartCalls, 1)
+    assert.equal(connection.signalingState, 'have-local-offer')
+
+    await harness.advance(2500)
+    assert.equal(connection.rollbacks, 1)
+    assert.equal(connection.restartCalls, 2)
     assert.deepEqual(harness.errors, [])
     manager.destroy()
 })
