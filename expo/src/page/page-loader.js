@@ -11,10 +11,18 @@ import AppShell from './app-shell'
 
 const appStyle = {
     color: {
-        background: '#000000', text: '#EBEBEB', textDark: '#161616',
-        active: '#969696', hover: '#7DD3FC', hoverDark: '#0369A1',
-        core: '#0EA5E9', coreDark: '#0369A1', outlineDark: '#3F3F3F',
-        fade: '#171717', transparentDark: '#00000099', panel: '#323232'
+        background: '#000000',
+        text: '#EBEBEB',
+        textDark: '#161616',
+        active: '#969696',
+        hover: '#C41C1C',
+        hoverDark: '#770e0e',
+        core: '#1CC4C4',
+        coreDark: '#0c5858',
+        outlineDark: '#3F3F3F',
+        fade: '#171717',
+        transparentDark: '#00000099',
+        panel: '#323232',
     }
 }
 

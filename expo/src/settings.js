@@ -4,6 +4,6 @@ export const config = {
     apiPort: 13063,
     proxyPort: 13064,
     appScheme: 'snowchat',
-    clientVersion: '0.1.0',
+        this.clientVersion = "1.0.1"
     debugSnowui: false
 }

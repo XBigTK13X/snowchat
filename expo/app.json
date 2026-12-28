@@ -2,7 +2,7 @@
   "expo": {
     "name": "snowchat",
     "slug": "snowchat",
-    "version": "0.1.0",
+    "version": "1.0.1",
     "scheme": [
       "com.simplepathstudios.snowchat",
       "snowchat"
@@ -16,7 +16,7 @@
         {
           "image": "./assets/icon/splash.png",
           "resizeMode": "contain",
-          "backgroundColor": "#000000"
+          "backgroundColor": "#1CC4C4"
         }
       ],
       [
@@ -47,7 +47,7 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon/appicon.png",
-        "backgroundColor": "#000000"
+        "backgroundColor": "#1CC4C4"
       },
       "permissions": [
         "CAMERA",

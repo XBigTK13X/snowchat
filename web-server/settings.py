@@ -3,7 +3,7 @@ import os
 
 class Config:
     def __init__(self):
-        self.server_version = '0.1.0'
+        self.server_version = "1.0.1"
         self.host = '0.0.0.0'
         self.port = 13063
         self.app_data_dir = '.snowchat'
