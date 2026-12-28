@@ -25,22 +25,15 @@ function KeepCallAwake() {
 }
 
 export default function CallPage() {
-    const { displayName, wsClient, discoveryStatus, retryDiscovery, pendingDeepLink } = useAppContext()
+    const { displayName, discoveryStatus, retryDiscovery } = useAppContext()
     const { room } = useChatContext()
     const {
-        inCall, callStatus, callError, hasLeftCall, localStream, localVideoTrackId,
+        inCall, callStatus, callError, localStream, localVideoTrackId,
         localMirrored, cameras, activeCameraId, remotePeers, audioEnabled, videoEnabled,
-        joinRoom, leaveRoom, toggleAudio, toggleVideo, flipCamera, selectCamera
+        toggleAudio, toggleVideo, flipCamera, selectCamera
     } = useCallContext()
     const { width: windowWidth } = useWindowDimensions()
     const [paneWidth, setPaneWidth] = React.useState(windowWidth)
-    const joinLatest = React.useRef(joinRoom)
-    joinLatest.current = joinRoom
-
-    React.useEffect(() => {
-        if (!wsClient || inCall || hasLeftCall || pendingDeepLink) return
-        joinLatest.current()
-    }, [wsClient, inCall, hasLeftCall, pendingDeepLink])
 
     const availableWidth = paneWidth || windowWidth
     const tileStyle = remotePeers.length > 1 && availableWidth >= 760
@@ -49,7 +42,7 @@ export default function CallPage() {
 
     const roomSummaryText = room.participant_names.length
         ? `In call: ${room.participant_names.join(', ')}`
-        : 'No one is in the call yet.'
+        : null
 
     return (
         <View style={styles.container} onLayout={({ nativeEvent }) => setPaneWidth(nativeEvent.layout.width)}>
@@ -91,7 +84,6 @@ export default function CallPage() {
                             onToggleVideo={toggleVideo}
                             onFlipCamera={flipCamera}
                             onSelectCamera={selectCamera}
-                            onHangUp={leaveRoom}
                         />
                     </Snow.View>
                 ) : discoveryStatus === 'searching' ? (
@@ -115,16 +107,8 @@ export default function CallPage() {
                     </Snow.View>
                 ) : (
                     <Snow.View style={screenStyle.panel}>
-                        <Text style={screenStyle.muted}>{roomSummaryText}</Text>
-                        <Snow.View style={screenStyle.row}>
-                            <Snow.TextButton
-                                xx={0}
-                                yy={0}
-                                title="Join Call"
-                                style={screenStyle.primary}
-                                onPress={() => joinRoom()}
-                            />
-                        </Snow.View>
+                        <Text style={screenStyle.muted} accessibilityLiveRegion="polite">Joining room...</Text>
+                        {roomSummaryText ? <Text style={screenStyle.muted}>{roomSummaryText}</Text> : null}
                     </Snow.View>
                 )}
             </Snow.View>

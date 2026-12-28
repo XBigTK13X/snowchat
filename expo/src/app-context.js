@@ -1,5 +1,5 @@
 import React from 'react'
-import { Platform } from 'react-native'
+import { AppState, Platform } from 'react-native'
 import Constants from 'expo-constants'
 import * as Linking from 'expo-linking'
 import Snow from '@snowsuite/expo-snowui'
@@ -65,8 +65,11 @@ export function AppContextProvider({ children }) {
     const [discoveryAttempt, setDiscoveryAttempt] = React.useState(0)
     const [displayName, setDisplayName] = React.useState(profile.displayName)
     const [pendingDeepLink, setPendingDeepLink] = React.useState(null)
+    const [appState, setAppState] = React.useState(() => AppState.currentState ?? 'active')
     const displayNameRef = React.useRef(displayName)
     displayNameRef.current = displayName
+    const discoveryStatusRef = React.useRef(discoveryStatus)
+    discoveryStatusRef.current = discoveryStatus
 
     React.useEffect(() => {
         if (!profile.hasStoredDeviceId) {
@@ -122,6 +125,24 @@ export function AppContextProvider({ children }) {
         const url = webApiUrl.replace(/^http/, 'ws') + '/ws'
         return new SnowChatWsClient({ url, peerId: profile.deviceId, displayName: displayNameRef.current })
     }, [webApiUrl, profile.deviceId])
+    const wsClientRef = React.useRef(wsClient)
+    wsClientRef.current = wsClient
+
+    React.useEffect(() => {
+        const subscription = AppState.addEventListener('change', nextState => {
+            setAppState(nextState)
+            if (nextState === 'active') {
+                if (discoveryStatusRef.current === 'not_found') {
+                    setDiscoveryAttempt(attempt => attempt + 1)
+                }
+                wsClientRef.current?.retryNow()
+            }
+        })
+
+        return () => {
+            subscription?.remove?.()
+        }
+    }, [])
 
     const connectionStatus = React.useSyncExternalStore(
         React.useCallback(handler => wsClient?.subscribeStatus(handler) ?? (() => {}), [wsClient]),
@@ -186,6 +207,8 @@ export function AppContextProvider({ children }) {
         deviceId: profile.deviceId,
         pendingDeepLink,
         setPendingDeepLink,
+        appState,
+        isForeground: appState === 'active',
         wsClient,
         connectionStatus
     }

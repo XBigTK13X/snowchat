@@ -5,6 +5,7 @@ const maxReconnectDelay = 15000
 export class SnowChatWsClient {
     #socket = null
     #status = 'disconnected'
+    #welcomed = false
     #listeners = new Map()
     #statusListeners = new Set()
     #heartbeat = null
@@ -33,12 +34,29 @@ export class SnowChatWsClient {
 
     disconnect() {
         this.#reconnectDelay = initialReconnectDelay
-        if (this.#reconnectTimer !== null) {
-            this.timers.clearTimeout(this.#reconnectTimer)
-            this.#reconnectTimer = null
-        }
+        this.#clearReconnectTimer()
         this.#releaseSocket()
         this.#setStatus('disconnected')
+    }
+
+    retryNow() {
+        if (this.#status !== 'reconnecting' || this.#reconnectTimer === null) return
+        this.#clearReconnectTimer()
+        this.#reconnectDelay = initialReconnectDelay
+        this.#openSocket()
+    }
+
+    reconnect() {
+        if (this.#status === 'disconnected') return
+        this.#clearReconnectTimer()
+        this.#reconnectDelay = initialReconnectDelay
+        this.#releaseSocket()
+        this.#setStatus('reconnecting')
+        this.#openSocket()
+    }
+
+    isWelcomed() {
+        return this.#status === 'connected' && this.#welcomed
     }
 
     send(payload) {
@@ -128,7 +146,14 @@ export class SnowChatWsClient {
         }
     }
 
+    #clearReconnectTimer() {
+        if (this.#reconnectTimer === null) return
+        this.timers.clearTimeout(this.#reconnectTimer)
+        this.#reconnectTimer = null
+    }
+
     #releaseSocket() {
+        this.#welcomed = false
         if (this.#heartbeat !== null) {
             this.timers.clearInterval(this.#heartbeat)
             this.#heartbeat = null
@@ -164,6 +189,7 @@ export class SnowChatWsClient {
         }
 
         if (!message || typeof message.type !== 'string' || !message.type) return
+        if (message.type === 'welcome') this.#welcomed = true
 
         const listeners = new Set([
             ...(this.#listeners.get(message.type) ?? []),

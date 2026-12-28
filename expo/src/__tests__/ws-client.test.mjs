@@ -182,3 +182,40 @@ test('updates display name live and reuses it on reconnect', ({ mock }) => {
     assert.deepEqual(second.sent[0], { type: 'hello', peer_id: 'device-id', display_name: 'Jordan' })
     client.disconnect()
 })
+
+test('tracks welcome state, retries reconnect backoff immediately, and supports explicit reconnect', ({ mock }) => {
+    const { client, sockets } = createHarness(mock)
+    client.connect()
+    const [first] = sockets
+    assert.equal(client.isWelcomed(), false)
+
+    first.open()
+    assert.equal(client.isWelcomed(), false)
+    first.receive(JSON.stringify({ type: 'welcome', peer_id: 'device-id', history: [], room: { participant_count: 0, participant_names: [] } }))
+    assert.equal(client.isWelcomed(), true)
+
+    first.close()
+    assert.equal(client.isWelcomed(), false)
+    assert.equal(client.getStatus(), 'reconnecting')
+    client.retryNow()
+    assert.equal(sockets.length, 2)
+
+    const second = sockets[1]
+    second.open()
+    second.receive(JSON.stringify({ type: 'welcome', peer_id: 'device-id', history: [], room: { participant_count: 0, participant_names: [] } }))
+    assert.equal(client.isWelcomed(), true)
+
+    client.reconnect()
+    assert.equal(second.readyState, 3)
+    assert.equal(client.isWelcomed(), false)
+    assert.equal(sockets.length, 3)
+
+    const third = sockets[2]
+    third.open()
+    assert.equal(client.getStatus(), 'connected')
+    assert.equal(client.isWelcomed(), false)
+    client.disconnect()
+    client.retryNow()
+    client.reconnect()
+    assert.equal(sockets.length, 3)
+})

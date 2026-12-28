@@ -4,7 +4,7 @@ import pkg from '../../package.json'
 import { config } from '../settings'
 import { AppContextProvider, useAppContext } from '../app-context'
 import { ChatContextProvider } from '../chat-context'
-import { CallContextProvider, useCallContext } from '../call-context'
+import { CallContextProvider } from '../call-context'
 import { routes } from '../routes'
 import { pages } from '../pages'
 import AppShell from './app-shell'
@@ -26,28 +26,18 @@ const SnowApp = Snow.createSnowApp({
 
 function PageWrapper() {
     const { CurrentPage, currentRoute, navPush } = Snow.useSnowContext()
-    const { wsClient, pendingDeepLink, setPendingDeepLink } = useAppContext()
-    const { joinRoom } = useCallContext()
+    const { pendingDeepLink } = useAppContext()
 
     const navPushRef = React.useRef(navPush)
     navPushRef.current = navPush
-    const joinRoomRef = React.useRef(joinRoom)
-    joinRoomRef.current = joinRoom
     const routePath = currentRoute.routePath
 
     React.useEffect(() => {
-        if (!wsClient || !pendingDeepLink) return
-
-        const options = {
-            initialAudio: pendingDeepLink.initialAudio,
-            initialVideo: pendingDeepLink.initialVideo
-        }
+        if (!pendingDeepLink) return
         if (routePath !== routes.call) {
             navPushRef.current({ path: routes.call, func: false })
         }
-        joinRoomRef.current(options)
-        setPendingDeepLink(current => current === pendingDeepLink ? null : current)
-    }, [routePath, wsClient, pendingDeepLink, setPendingDeepLink])
+    }, [routePath, pendingDeepLink])
 
     if (!CurrentPage) return null
     return <AppShell />
