@@ -23,7 +23,6 @@ Implement the Expo client's networking and state management layer: a reconnectin
 - Deep link parsing (`expo/src/deep-link.js`) must handle:
   - `snowchat://join/<room-id>`
   - `snowchat://join/<room-id>?audio=1&video=0`
-  - `deep-link://snowchat://join/<room-id>` (unwrap leading `deep-link://` if Android Companion App forwards it)
   - `com.simplepathstudios.snowchat://join/<room-id>`
   - Invalid/empty/malformed URLs must safely return `null` without throwing.
   - Sanitize `roomId` consistently with backend rules (`[a-zA-Z0-9_-]`, max 64 chars).

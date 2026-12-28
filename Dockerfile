@@ -7,7 +7,7 @@ COPY docker/nginx.conf /etc/nginx/nginx.conf
 
 WORKDIR /app
 COPY ./web-server /app
-RUN rm -rf /app/.venv /app/.snowchat && uv sync
+RUN rm -rf /app/.venv /app/.snowchat && uv sync --no-dev
 COPY ./docker /app/docker
 COPY ./script /app/script
 COPY ./expo/dist /app/prod-frontend

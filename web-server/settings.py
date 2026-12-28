@@ -10,10 +10,6 @@ class Config:
         self.chat_log_path = ''
         self.history_limit = 100
         self.max_message_length = 4000
-        self.app_scheme = 'snowchat'
-        self.ha_webhook_url = ''
-        self.ha_auth_token = ''
-        self.call_notify_cooldown_seconds = 30
         self.log_level = 'INFO'
 
         for key, default in vars(self).items():

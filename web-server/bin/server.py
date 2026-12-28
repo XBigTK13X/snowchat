@@ -1,12 +1,9 @@
-import asyncio
 import json
 import logging
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from time import monotonic
 from uuid import uuid4
 
-import httpx
 from anyio import CancelScope
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,55 +20,10 @@ def utc_timestamp():
     return datetime.now(UTC).isoformat().replace('+00:00', 'Z')
 
 
-async def post_call_notification(url, token, payload):
-    headers = {'Authorization': f'Bearer {token}'} if token else {}
-    try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            response = await client.post(url, json=payload, headers=headers)
-            response.raise_for_status()
-    except httpx.HTTPStatusError as error:
-        log.warning('Home Assistant call webhook returned HTTP %s', error.response.status_code)
-    except (httpx.RequestError, httpx.InvalidURL, ValueError) as error:
-        log.warning('Home Assistant call webhook failed (%s)', type(error).__name__)
-
-
-class CallNotifier:
-    def __init__(self):
-        self.last_notification: float | None = None
-        self.tasks: set[asyncio.Task] = set()
-
-    def schedule(self, peer):
-        url = config.ha_webhook_url
-        if not url:
-            return
-        now = monotonic()
-        if self.last_notification is not None and now - self.last_notification < config.call_notify_cooldown_seconds:
-            return
-        self.last_notification = now
-        deep_link = f'{config.app_scheme}://join'
-        payload = {
-            'event': 'call_started',
-            'caller_id': peer.peer_id,
-            'caller_name': peer.display_name,
-            'media': peer.media,
-            'deep_link': deep_link,
-            'android_click_action': f'deep-link://{deep_link}',
-            'ios_url': f'deep-link://{deep_link}',
-            'timestamp': utc_timestamp(),
-        }
-        task = asyncio.create_task(post_call_notification(url, config.ha_auth_token, payload))
-        self.tasks.add(task)
-        task.add_done_callback(self.tasks.discard)
-
-
 @asynccontextmanager
 async def lifespan(app):
-    notifier = CallNotifier()
-    app.state.hub = ConnectionHub(notifier.schedule)
-    try:
-        yield
-    finally:
-        await asyncio.gather(*notifier.tasks)
+    app.state.hub = ConnectionHub()
+    yield
 
 
 app = FastAPI(lifespan=lifespan)

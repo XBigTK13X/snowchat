@@ -1,7 +1,7 @@
 export function parseDeepLink(rawUrl) {
     if (typeof rawUrl !== 'string') return null
 
-    const url = rawUrl.trim().replace(/^deep-link:\/\//i, '')
+    const url = rawUrl.trim()
     const match = /^(?:snowchat|com\.simplepathstudios\.snowchat):\/\/join(?:\/([^/?#]+))?(?:\?([^#]*))?$/i.exec(url)
     if (!match) return null
 

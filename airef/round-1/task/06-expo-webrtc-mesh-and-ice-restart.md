@@ -40,7 +40,7 @@ Implement the peer-to-peer WebRTC media and signaling engine (`peer-mesh.js`, pl
   - Cleanly clear all pending timers and close all `RTCPeerConnection` instances when a peer leaves or `destroy()` is called.
 - `expo/src/call-context.js` must:
   - Expose `activeRoomId`, `localStream`, `remotePeers` (array/map with `peerId`, `displayName`, `stream`, `audio`, `video`, `iceState`), `audioEnabled`, `videoEnabled`, `callStatus` (`idle`, `joining`, `in_call`, `reconnecting`), `callError`, `joinRoom(roomId, options)`, `leaveRoom()`, `toggleAudio()`, `toggleVideo()`, `switchCamera()`.
-  - Automatically re-join the active call room if the WebSocket drops and reconnects while `activeRoomId` is set (passing `notify: false` so family members are not re-rung on a VPN blip!).
+  - Automatically re-join the active call room if the WebSocket drops and reconnects while `activeRoomId` is set.
   - Clean up local media tracks and peer connections on `leaveRoom()` and unmount.
 
 ## Implementation Steps

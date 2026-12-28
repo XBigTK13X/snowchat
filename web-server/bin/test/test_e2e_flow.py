@@ -1,18 +1,13 @@
 import json
-from functools import partial
-from threading import Event
 
-import httpx
 from fastapi.testclient import TestClient
 
 from bin.server import app
 from bin.test.test_chat import chat_log_path, hello
 from bin.test.test_signaling import assert_peer_left, assert_update, join, room_info
-from settings import config
 
 
 MEDIA = {'audio': True, 'video': True}
-WEBHOOK_URL = 'http://home-assistant.local/api/webhook/snowchat'
 
 
 def relay(sender, receiver, sender_id, receiver_id, **signal):
@@ -20,22 +15,7 @@ def relay(sender, receiver, sender_id, receiver_id, **signal):
     assert receiver.receive_json() == {**signal, 'from_peer_id': sender_id}
 
 
-def test_family_chat_and_call_flow(chat_log_path, monkeypatch):
-    requests = []
-    notification_received = Event()
-
-    def receive_webhook(request):
-        requests.append(request)
-        notification_received.set()
-        return httpx.Response(204)
-
-    transport = httpx.MockTransport(receive_webhook)
-    monkeypatch.setattr(httpx, 'AsyncClient', partial(httpx.AsyncClient, transport=transport))
-    monkeypatch.setattr(config, 'ha_webhook_url', WEBHOOK_URL)
-    monkeypatch.setattr(config, 'ha_auth_token', '')
-    monkeypatch.setattr(config, 'app_scheme', 'snowchat')
-    monkeypatch.setattr(config, 'call_notify_cooldown_seconds', 0)
-
+def test_family_chat_and_call_flow(chat_log_path):
     with TestClient(app) as client, client.websocket_connect('/ws') as alex:
         assert hello(alex, 'alex-device', 'Alex') == []
         with client.websocket_connect('/ws') as sam:
@@ -57,19 +37,6 @@ def test_family_chat_and_call_flow(chat_log_path, monkeypatch):
             assert join(alex, media=MEDIA) == {'type': 'room_joined', 'peers': []}
             for socket in (alex, sam):
                 assert_update(socket, 'Alex')
-            assert notification_received.wait(timeout=2)
-            request = requests[0]
-            assert request.method == 'POST'
-            assert request.url == WEBHOOK_URL
-            payload = json.loads(request.content)
-            assert payload['event'] == 'call_started'
-            assert payload['caller_id'] == 'alex-device'
-            assert payload['caller_name'] == 'Alex'
-            assert payload['media'] == MEDIA
-            assert payload['deep_link'] == 'snowchat://join'
-            assert payload['android_click_action'] == 'deep-link://snowchat://join'
-            assert payload['ios_url'] == 'deep-link://snowchat://join'
-
             assert join(sam, media=MEDIA) == {
                 'type': 'room_joined',
                 'peers': [{'peer_id': 'alex-device', 'display_name': 'Alex', 'media': MEDIA}],
@@ -110,5 +77,3 @@ def test_family_chat_and_call_flow(chat_log_path, monkeypatch):
         assert_update(alex)
         assert client.get('/api/room').raise_for_status().json() == {'room': room_info()}
         assert client.get('/api/health').raise_for_status().json()['participant_count'] == 1
-
-    assert len(requests) == 1

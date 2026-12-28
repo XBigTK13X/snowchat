@@ -1,6 +1,6 @@
 # snowchat
 
-Snowchat is a self-hosted, LAN-first family voice, video, and persistent text chat app built with Expo and `@snowsuite/expo-snowui`. It uses direct WebRTC mesh for media, a small FastAPI WebSocket service for signaling and chat, JSONL storage, and optional Home Assistant call alerts. No STUN/TURN, cloud chat service, external database, or media server is required.
+Snowchat is a self-hosted, LAN-first family voice, video, and persistent text chat app built with Expo and `@snowsuite/expo-snowui`. It uses direct WebRTC mesh for media, a small FastAPI WebSocket service for signaling and chat, and JSONL storage. No STUN/TURN, cloud chat service, external database, or media server is required.
 
 ## Local development
 
@@ -37,4 +37,4 @@ Export the Expo web bundle to `expo/dist` before building the image:
 docker build -t snowchat .
 ```
 
-The image runs FastAPI on `13063`, nginx on `13064` for the web frontend and `/api` and `/ws` proxy, and supervisord on `13065`. Persist `/app/.snowchat` with a volume. Browser camera and microphone capture require HTTPS or localhost. See the [architecture and environment variables](design/agent.md), [protocol](design/protocol.md), and [Home Assistant setup](design/home-assistant.md).
+The image runs FastAPI on `13063`, nginx on `13064` for the web frontend and `/api` and `/ws` proxy, and supervisord on `13065`. Persist `/app/.snowchat` with a volume. Browser camera and microphone capture require HTTPS or localhost. See the [architecture and environment variables](design/agent.md) and [protocol](design/protocol.md).

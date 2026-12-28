@@ -4,15 +4,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from bin.server import app
-from settings import config
 
 
 MEDIA = {'audio': True, 'video': False}
 
 
 @pytest.fixture
-def client(monkeypatch):
-    monkeypatch.setattr(config, 'ha_webhook_url', '')
+def client():
     with TestClient(app) as test_client:
         yield test_client
 
@@ -183,7 +181,7 @@ def test_reconnecting_peer_replaces_stale_room_member_and_rejoins_cleanly(client
             assert_peer_left(sam, 'Alex')
             assert_update(sam, 'Sam')
 
-            assert join(alex_new, notify=False) == {'type': 'room_joined', 'peers': [peer_info('Sam')]}
+            assert join(alex_new) == {'type': 'room_joined', 'peers': [peer_info('Sam')]}
             assert sam.receive_json() == {'type': 'peer_joined', 'peer': peer_info('Alex')}
             for socket in (alex_new, sam):
                 assert_update(socket, 'Sam', 'Alex')

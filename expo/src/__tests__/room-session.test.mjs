@@ -220,7 +220,7 @@ test('auto-joins in foreground once welcomed and does not re-join if already in 
     assert.equal(client.sent.length, 0)
 
     client.emitMessage({ type: 'welcome', peer_id: 'local-peer', history: [], room: { participant_count: 0, participant_names: [] } })
-    assert.deepEqual(client.sent, [{ type: 'room_join', media: { audio: true, video: true }, notify: true }])
+    assert.deepEqual(client.sent, [{ type: 'room_join', media: { audio: true, video: true } }])
 
     client.emitMessage({ type: 'room_joined', peers: [] })
     assert.equal(states.at(-1).callStatus, 'in_call')
@@ -255,7 +255,7 @@ test('does not join in background, joins on foreground, leaves on background, an
     controller.setAppState('active')
     await flushMicrotasks()
     assert.equal(mediaAdapter.acquireCalls.length, 1)
-    assert.deepEqual(client.sent, [{ type: 'room_join', media: { audio: true, video: true }, notify: true }])
+    assert.deepEqual(client.sent, [{ type: 'room_join', media: { audio: true, video: true } }])
     client.emitMessage({ type: 'room_joined', peers: [] })
     assert.equal(states.at(-1).callStatus, 'in_call')
 
@@ -267,7 +267,7 @@ test('does not join in background, joins on foreground, leaves on background, an
     controller.setAppState('active')
     await flushMicrotasks()
     assert.equal(mediaAdapter.acquireCalls.length, 2)
-    assert.deepEqual(client.sent.at(-1), { type: 'room_join', media: { audio: true, video: true }, notify: true })
+    assert.deepEqual(client.sent.at(-1), { type: 'room_join', media: { audio: true, video: true } })
     client.emitMessage({ type: 'room_joined', peers: [] })
     assert.equal(states.at(-1).callStatus, 'in_call')
 
@@ -304,7 +304,7 @@ test('handles transient background during permission prompt without dropping str
     assert.equal(mediaAdapter.stoppedStreams.length, 0)
 
     controller.setAppState('active')
-    assert.deepEqual(client.sent, [{ type: 'room_join', media: { audio: true, video: true }, notify: true }])
+    assert.deepEqual(client.sent, [{ type: 'room_join', media: { audio: true, video: true } }])
     client.emitMessage({ type: 'room_joined', peers: [] })
 
     controller.setAppState('background')
@@ -386,12 +386,12 @@ test('retries failed join setup while in foreground and stops retrying in backgr
 
     mock.timers.tick(2500)
     await flushMicrotasks()
-    assert.deepEqual(client.sent, [{ type: 'room_join', media: { audio: true, video: true }, notify: true }])
+    assert.deepEqual(client.sent, [{ type: 'room_join', media: { audio: true, video: true } }])
 
     controller.destroy()
 })
 
-test('rejoins with notify false after websocket disconnect and reconnect', async ({ mock }) => {
+test('rejoins after websocket disconnect and reconnect', async ({ mock }) => {
     mock.timers.enable({ apis: ['setTimeout'] })
     const client = createMockWsClient()
     client.emitStatus('connected')
@@ -404,13 +404,13 @@ test('rejoins with notify false after websocket disconnect and reconnect', async
 
     controller.setClient(client)
     await flushMicrotasks()
-    assert.deepEqual(client.sent[0], { type: 'room_join', media: { audio: true, video: true }, notify: true })
+    assert.deepEqual(client.sent[0], { type: 'room_join', media: { audio: true, video: true } })
     client.emitMessage({ type: 'room_joined', peers: [] })
 
     client.emitStatus('reconnecting')
     client.emitStatus('connected')
     client.emitMessage({ type: 'welcome', peer_id: 'local-peer', history: [], room: { participant_count: 0, participant_names: [] } })
-    assert.deepEqual(client.sent[1], { type: 'room_join', media: { audio: true, video: true }, notify: false })
+    assert.deepEqual(client.sent[1], { type: 'room_join', media: { audio: true, video: true } })
 
     controller.destroy()
 })
@@ -430,7 +430,7 @@ test('applies deep link media flags before joining and while already in room', a
     controller.setClient(client)
     await flushMicrotasks()
     assert.deepEqual(mediaAdapter.acquireCalls[0], { audio: true, video: false })
-    assert.deepEqual(client.sent[0], { type: 'room_join', media: { audio: true, video: false }, notify: true })
+    assert.deepEqual(client.sent[0], { type: 'room_join', media: { audio: true, video: false } })
     client.emitMessage({ type: 'room_joined', peers: [] })
 
     controller.applyDeepLink({ initialAudio: false, initialVideo: undefined })

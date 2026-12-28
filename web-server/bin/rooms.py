@@ -76,11 +76,10 @@ def signal_from(event, peer_id):
 
 
 class ConnectionHub:
-    def __init__(self, notify_call):
+    def __init__(self):
         self.peers: dict[str, Peer] = {}
         self.room_members: dict[str, Peer] = {}
         self.room_lock = asyncio.Lock()
-        self.notify_call = notify_call
 
     def room_summary(self):
         return {
@@ -128,7 +127,7 @@ class ConnectionHub:
                 self.room_members.values(),
             )
 
-    async def join(self, peer, media, notify):
+    async def join(self, peer, media):
         if peer.in_room:
             existing = [member.summary() for member in self.room_members.values() if member is not peer]
             await peer.deliver({'type': 'room_joined', 'peers': existing})
@@ -138,8 +137,6 @@ class ConnectionHub:
         self.room_members[peer.peer_id] = peer
         peer.in_room = True
         peer.media = media
-        if not existing and notify:
-            self.notify_call(peer)
         await peer.deliver({
             'type': 'room_joined',
             'peers': [member.summary() for member in existing],
@@ -159,10 +156,7 @@ class ConnectionHub:
         event_type = event['type']
         async with self.room_lock:
             if event_type == 'room_join':
-                notify = event.get('notify', True)
-                if type(notify) is not bool:
-                    raise ValueError('notify must be a boolean')
-                await self.join(peer, media_from(event), notify)
+                await self.join(peer, media_from(event))
                 return
             if not peer.in_room:
                 raise ValueError('Join the room first')

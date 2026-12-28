@@ -30,7 +30,7 @@ Connect to `/ws`, or through nginx at the same path. Send `hello` before any oth
 - Client to server `chat_send`: `{"type":"chat_send","text":"Hello"}`.
 - Server to all connected clients `chat_message`: `{"type":"chat_message","message":{...}}`, where `message` is the persisted record.
 - Client to server `chat_history`: `{"type":"chat_history","limit":100}`; `limit` is optional. Server to requester: `{"type":"chat_history","messages":[...]}`.
-- Client to server `room_join`: `{"type":"room_join","media":{"audio":true,"video":true},"notify":true}`. `notify` is optional and defaults to true. Both media booleans are required.
+- Client to server `room_join`: `{"type":"room_join","media":{"audio":true,"video":true}}`. Both media booleans are required.
 - Server to joining client `room_joined`: `{"type":"room_joined","peers":[...]}`. Each existing peer is `{"peer_id":"device-id","display_name":"Alex","media":{"audio":true,"video":true}}`.
 - Server to existing room members `peer_joined`: `{"type":"peer_joined","peer":{"peer_id":"device-id","display_name":"Alex","media":{"audio":true,"video":true}}}`.
 - Server to other room members `peer_updated`: `{"type":"peer_updated","peer":{"peer_id":"device-id","display_name":"Alex","media":{"audio":true,"video":true}}}`.
@@ -45,7 +45,7 @@ Connect to `/ws`, or through nginx at the same path. Send `hello` before any oth
 - Client to server `ping`: `{"type":"ping"}`. Server to requester `pong`: `{"type":"pong"}`.
 - Server to requester `error`: `{"type":"error","code":"invalid_message","message":"Explanation"}`. Invalid JSON, unknown types, invalid fields, and unauthorized room operations produce an error without changing state.
 
-Joining while already in the room is idempotent and does not notify again. On leave or disconnect, remove the peer, notify remaining peers, and broadcast the updated room summary. Relay signaling only when sender and target are both in the room. Media state is advisory and reflects enabled local tracks. Reconnect with the same identity and rejoin with `notify: false`.
+Joining while already in the room is idempotent. On leave or disconnect, remove the peer, notify remaining peers, and broadcast the updated room summary. Relay signaling only when sender and target are both in the room. Media state is advisory and reflects enabled local tracks. Reconnect with the same identity and rejoin the room.
 
 ## Media negotiation
 
@@ -55,4 +55,4 @@ On ICE `disconnected`, wait a 2500 ms grace period and restart if still disconne
 
 ## Deep links
 
-The canonical URL is `snowchat://join`, optionally `snowchat://join?audio=1&video=0`, where each flag is `1` or `0` and omitted flags use client defaults. Accept `com.simplepathstudios.snowchat://join` for native compatibility and defensively unwrap a leading `deep-link://` from `deep-link://snowchat://join`. Reject malformed or unsupported links without throwing.
+The canonical URL is `snowchat://join`, optionally `snowchat://join?audio=1&video=0`, where each flag is `1` or `0` and omitted flags use client defaults. Accept `com.simplepathstudios.snowchat://join` for native compatibility. Reject malformed or unsupported links without throwing.

@@ -41,7 +41,7 @@ Build the complete `@snowsuite/expo-snowui` user interface for `snowchat`: sign-
     - Provides preset quick-call rooms (`family-room`, `living-room`) and a custom room name input with `Start Voice Call` and `Start Video Call` buttons.
   - **Call (`call.js` + `call-tile.js` + `call-controls.js`)**:
     - Calls `useKeepAwake()` while mounted in an active call so phone screen does not sleep mid-call.
-    - Reads `currentRoute.routeParams` (`roomId`, `autoJoin`, `initialAudio`, `initialVideo`) and auto-joins the room on mount (ideal for deep-link arrival from Home Assistant notifications!).
+    - Reads `currentRoute.routeParams` (`roomId`, `autoJoin`, `initialAudio`, `initialVideo`) and auto-joins the room on mount.
     - Renders a responsive grid of participant tiles: remote peers + local self preview using `VideoStreamView` when video is enabled, or a clean avatar/initials + name tile when audio-only or camera is off.
     - Shows per-peer ICE status indicator (`Connecting...`, `Reconnecting...`, `Muted`) so VPN/walk handoffs are transparent to the user.
     - Renders bottom `CallControls`: `Mute`/`Unmute`, `Video On`/`Video Off`, `Flip Camera`, and `Hang Up` (calls `leaveRoom()` and navigates back to `routes.chat`).

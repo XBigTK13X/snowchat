@@ -308,7 +308,6 @@ export class RoomSessionController {
 
         const session = {
             client: activeClient,
-            notify: true,
             localStream: null,
             selectedCameraId: null,
             remotePeers: [],
@@ -316,7 +315,6 @@ export class RoomSessionController {
             mediaPending: new Set(),
             ready: false,
             joined: false,
-            joinedBefore: false,
             joinSent: false,
             joinAckAttempts: 0,
             recovering: false,
@@ -381,8 +379,7 @@ export class RoomSessionController {
         }
 
         if (!session.joinSent) {
-            const notify = session.joinedBefore ? false : session.notify
-            if (sendRoomEvent(session, 'room_join', { media: session.media, notify })) {
+            if (sendRoomEvent(session, 'room_join', { media: session.media })) {
                 session.joinSent = true
                 session.joinMedia = session.media
                 this.#scheduleJoinAckTimeout(session)
@@ -468,7 +465,6 @@ export class RoomSessionController {
             })
             session.mesh = mesh
             session.joined = true
-            session.joinedBefore = true
             session.joinSent = false
             session.joinAckAttempts = 0
             session.recovering = false

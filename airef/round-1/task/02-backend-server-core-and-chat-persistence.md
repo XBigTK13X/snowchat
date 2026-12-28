@@ -16,8 +16,8 @@ Initialize the Python 3.12 FastAPI backend under `web-server/` using `uv`, imple
   - `web-server/bin/test/test_chat.py`
 
 ## Constraints & Edge Cases
-- Keep the server minimal and lightweight (target ~150-200 lines of core server logic across `bin/server.py`, even after Task 03 adds signaling and HA webhook). No database, no RabbitMQ, no media server.
-- Python 3.12+ managed with `uv`. Minimal dependencies only: `fastapi`, `uvicorn[standard]`, `httpx`, `pytest`.
+- Keep the server minimal and lightweight (target ~150-200 lines of core server logic across `bin/server.py`, even after Task 03 adds signaling). No database, no RabbitMQ, no media server.
+- Python 3.12+ managed with `uv`. Minimal dependencies only: `fastapi` and `uvicorn[standard]` for the server, plus `httpx` and `pytest` for tests.
 - Never use `pathlib` `/` path-joining operator; use `os.path.join` and `os.makedirs`.
 - Never add comments to new code; never use single-character variable names (`ii` for loop indices).
 - `.jsonl` persistence edge cases:
@@ -30,7 +30,7 @@ Initialize the Python 3.12 FastAPI backend under `web-server/` using `uv`, imple
 - CORS middleware must allow `*` (matching `snowgroove`/`snowstream` LAN usage).
 
 ## Implementation Steps
-- [x] Create `web-server/pyproject.toml` targeting Python `>=3.12` with dependencies `fastapi`, `uvicorn[standard]`, `httpx`, and `pytest`, plus `[tool.ruff.format]` `quote-style = "single"`.
+- [x] Create `web-server/pyproject.toml` targeting Python `>=3.12` with dependencies `fastapi`, `uvicorn[standard]`, a development group for `httpx` and `pytest`, plus `[tool.ruff.format]` `quote-style = "single"`.
 - [x] Run `cd web-server && uv sync` to create the lockfile and virtual environment.
 - [x] Create `web-server/settings.py` with a `Config` class and automatic `SNOWCHAT_<UPPER_KEY>` environment variable overrides (coercing booleans and integers appropriately):
   - `server_version = '0.1.0'`
@@ -40,10 +40,6 @@ Initialize the Python 3.12 FastAPI backend under `web-server/` using `uv`, imple
   - `chat_log_path = ''` (derived as `os.path.join(app_data_dir, 'chat.jsonl')` unless explicitly overridden via `SNOWCHAT_CHAT_LOG_PATH`)
   - `history_limit = 100`
   - `max_message_length = 4000`
-  - `app_scheme = 'snowchat'`
-  - `ha_webhook_url = ''`
-  - `ha_auth_token = ''`
-  - `call_notify_cooldown_seconds = 30`
   - `log_level = 'INFO'`
 - [x] Create `web-server/bin/server.py` implementing:
   - `ChatStore` (or compact helper functions) for append-only `.jsonl` writing (`asyncio.Lock`) and tail reading last `N` valid JSON objects.

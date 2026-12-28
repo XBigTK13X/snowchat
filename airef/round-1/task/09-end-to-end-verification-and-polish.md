@@ -1,7 +1,7 @@
 # Task 09: End-to-End Verification and Compliance Audit
 
 ## Goal
-Add a full end-to-end integration test exercising the real server + chat persistence + multi-peer WebRTC signaling + ICE restart + Home Assistant webhook flow, run every backend and frontend test suite, audit the entire repository against all architectural and coding constraints, and synchronize docs if anything changed.
+Add a full end-to-end integration test exercising the real server + chat persistence + multi-peer WebRTC signaling + ICE restart flow, run every backend and frontend test suite, audit the entire repository against all architectural and coding constraints, and synchronize docs if anything changed.
 
 ## Relevant Files
 - Files to create/update:
@@ -14,7 +14,6 @@ Add a full end-to-end integration test exercising the real server + chat persist
   - `expo/app.json`
   - `docker/`
   - `script/`
-  - `home-assistant/`
   - `Dockerfile`
 
 ## Constraints & Edge Cases
@@ -26,8 +25,8 @@ Add a full end-to-end integration test exercising the real server + chat persist
 - [x] Create `web-server/bin/test/test_e2e_flow.py` testing the complete household workflow in one end-to-end scenario:
   - Client A and Client B connect over WebSocket and exchange `hello`/`welcome`.
   - Client A sends a family chat message; Client B receives `chat_message` live; verify the message is persisted as valid JSONL on disk and returned by `GET /api/chat/history`.
-  - Client A joins call room `family-room` (`audio: true, video: true`); verify Home Assistant webhook POST is dispatched with `deep_link: "snowchat://join/family-room"`, `android_click_action`, `ios_url`, and `caller_name`.
-  - Client B sees `rooms_update` with `family-room` active, joins `family-room`, receives `room_joined` listing Client A, and Client A receives `peer_joined` for Client B (no duplicate HA webhook fired).
+  - Client A joins call room `family-room` (`audio: true, video: true`).
+  - Client B sees `rooms_update` with `family-room` active, joins `family-room`, receives `room_joined` listing Client A, and Client A receives `peer_joined` for Client B.
   - Client B sends `signal_offer` -> Client A receives it and replies `signal_answer` -> both exchange `signal_ice`.
   - Simulate a VPN handoff: Client B sends `signal_offer` with `ice_restart: true` -> Client A receives `ice_restart: true` and replies `signal_answer`.
   - Client A toggles camera off (`media_state`) -> Client B receives `peer_media_state`.
