@@ -5,7 +5,7 @@ class Config {
         this.apiPort = 13063
         this.proxyPort = 13064
         this.appScheme = 'snowchat'
-        this.clientVersion = "1.0.1"
+        this.clientVersion = "1.0.2"
         this.debugSnowui = false
     }
 }
